@@ -1,0 +1,31 @@
+/** @format */
+
+{
+  "folders": [
+    {
+      "name": "Workspace (Orchestrator)",
+      "path": ".",
+    },
+    {
+      "name": "Backend (Golang API & Worker)",
+      "path": "backend",
+    },
+    {
+      "name": "Frontend (React 19 SPA)",
+      "path": "frontend",
+    },
+    {
+      "name": "Infrastructure (IaC & Manifests)",
+      "path": "infrastructure",
+    },
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.git": true,
+      "**/.DS_Store": true,
+      "**/Thumbs.db": true,
+    },
+    "editor.tabSize": 2,
+    "editor.insertSpaces": true,
+  },
+}

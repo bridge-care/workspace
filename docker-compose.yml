@@ -1,0 +1,90 @@
+version: "3.9"
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: bridgecare_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - frontend
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: bridgecare_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bridgecare_user
+      POSTGRES_PASSWORD: bridgecare_password
+      POSTGRES_DB: bridgecare_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: bridgecare_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bridgecare_backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: development
+      PORT: 8080
+      DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
+      REDIS_ADDR: redis:6379
+      MIDTRANS_SERVER_KEY: dummy_midtrans_server_key
+      JWT_SECRET: dummy_super_secret_jwt_key
+    depends_on:
+      - postgres
+      - redis
+
+  backend-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bridgecare_backend_worker
+    restart: unless-stopped
+    command: ["./worker"]
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
+      REDIS_ADDR: redis:6379
+    depends_on:
+      - postgres
+      - redis
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: bridgecare_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost/api
+      VITE_WS_URL: ws://localhost/ws
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

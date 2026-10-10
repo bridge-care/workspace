@@ -1,0 +1,18 @@
+# Catatan Perubahan (Changelog)
+
+Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini. Format mengacu pada prinsip penulisan rilis berbasis kronologi terbalik.
+
+## [Unreleased]
+
+### Ditambahkan
+- Inisialisasi struktur berkas orkestrasi workspace (`docker-compose.yml`, `caddy/Caddyfile`, `.env.example`, `.gitignore`).
+- Konfigurasi multi-root workspace Visual Studio Code (`bridge-care.code-workspace`).
+- Inisialisasi dokumen arsitektur dan spesifikasi fondasi (`PRD.md`, `docs/GLOSSARY.md`, `docs/DECISION_LOG.md`, `docs/KNOWN_ISSUES.md`, `docs/SYSTEM_FLOWS.md`).
+- Spesifikasi kontrak REST API lengkap untuk autentikasi, reservasi home care, telekonsultasi, logistik ambulans, dan audit finansial.
+- Tabel relasional `ambulance_telemetry_locations`, `service_catalogs`, tabel pivoting `provider_services`, dan constraint integritas polimorfik `chk_payments_single_target` pada skema PostgreSQL.
+- Skrip automasi setup lingkungan lokal pasca kloning (`scripts/setup.ps1` dan `scripts/setup.sh`).
+- Konfigurasi alur kerja agen pada `.agents/workflows/INSTRUCTION.md`.
+
+### Dihapus
+- Eliminasi berkas pembungkus `Makefile` demi standarisasi perintah deklaratif Docker Compose CLI.
+- Eliminasi berkas dokumentasi numerik awal tidak terstruktur di root direktori.

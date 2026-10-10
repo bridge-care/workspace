@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.idea/
+.vscode/
+
+backend/
+frontend/
+infrastructure/
+
+data/
+caddy/data/
+caddy/config/
+*.env
+!*.env.example
