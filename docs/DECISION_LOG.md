@@ -23,3 +23,9 @@
 - **Konteks:** Menghindari race condition saat multiple dispatch darurat mencari armada bebas secara simultan.
 - **Keputusan:** Menjalankan seleksi armada terdekat berstatus `AVAILABLE` dengan klausa `FOR UPDATE SKIP LOCKED`.
 - **Konsekuensi:** Transaksi yang sedang memproses armada tidak memblokir transaksi lain, melainkan langsung beralih ke armada terdekat berikutnya.
+
+## ADR-005: Model Percabangan Tunggal Khusus Root Orchestrator Workspace
+- **Status:** Diterima
+- **Konteks:** Root orchestrator meta-repository `bridge-care/workspace` hanya mengelola konfigurasi container, reverse proxy, skrip lingkungan, dan berkas instruksi agen tanpa logika bisnis aplikasi langsung.
+- **Keputusan:** Menghapus kewajiban feature branch pada root workspace. Seluruh perubahan orkestrasi dieksekusi langsung pada branch `main`.
+- **Konsekuensi:** Mengeliminasi overhead PR dan alur konfirmasi percabangan saat mengelola konfigurasi lingkungan lokal, sementara isolasi repositori service (`backend` dan `frontend`) tetap beroperasi dengan feature branch dan PR.

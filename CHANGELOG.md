@@ -13,6 +13,9 @@ Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini
 - Skrip automasi setup lingkungan lokal pasca kloning (`scripts/setup.ps1` dan `scripts/setup.sh`).
 - Konfigurasi alur kerja agen pada `.agents/workflows/INSTRUCTION.md`.
 
+### Diubah
+- Penetapan eksekusi langsung pada branch `main` tanpa kewajiban branch baru khusus repositori root `workspace` (`.agents/AGENTS.md`, `docs/DECISION_LOG.md`).
+
 ### Dihapus
 - Eliminasi berkas pembungkus `Makefile` demi standarisasi perintah deklaratif Docker Compose CLI.
 - Eliminasi berkas dokumentasi numerik awal tidak terstruktur di root direktori.
