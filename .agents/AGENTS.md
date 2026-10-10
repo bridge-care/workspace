@@ -10,6 +10,7 @@ Dokumen ini mendefinisikan instruksi operasional untuk AI Agent yang bekerja di 
 2. Direktori `backend/`, `frontend/`, dan `infrastructure/` merupakan clone repositori terpisah yang wajib diabaikan oleh `.gitignore` di tingkat root.
 3. Dilarang melakukan commit kode internal service (`backend/` atau `frontend/`) ke dalam repositori `workspace`.
 4. Seluruh interaksi antar-layanan diorkestrasi langsung melalui `docker-compose.yml` dan reverse proxy Caddy (`caddy/Caddyfile`).
+5. Khusus untuk repositori `workspace`, seluruh pekerjaan konfigurasi orkestrator (seperti `docker-compose.yml`, `caddy/Caddyfile`, dokumen meta, dan skrip lingkungan) dikerjakan langsung pada branch utama (`main`) tanpa memerlukan pembuatan branch baru.
 
 ### 2. Aturan Invarian Sistem Bridge Care
 

@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   caddy:
     image: caddy:2.8-alpine
@@ -43,15 +41,20 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: dev
     container_name: bridgecare_backend
     restart: unless-stopped
     environment:
       APP_ENV: development
+      HTTP_PORT: 8080
       PORT: 8080
       DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
       MIDTRANS_SERVER_KEY: dummy_midtrans_server_key
       JWT_SECRET: dummy_super_secret_jwt_key
+    volumes:
+      - ./backend:/app
     depends_on:
       - postgres
       - redis
@@ -60,13 +63,17 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: dev
     container_name: bridgecare_backend_worker
     restart: unless-stopped
-    command: ["./worker"]
+    command: ["go", "run", "cmd/worker/main.go"]
     environment:
       APP_ENV: development
       DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
+    volumes:
+      - ./backend:/app
     depends_on:
       - postgres
       - redis
