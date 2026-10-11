@@ -12,6 +12,8 @@ Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini
 - Tabel relasional `ambulance_telemetry_locations`, `service_catalogs`, tabel pivoting `provider_services`, dan constraint integritas polimorfik `chk_payments_single_target` pada skema PostgreSQL.
 - Skrip automasi setup lingkungan lokal pasca kloning (`scripts/setup.ps1` dan `scripts/setup.sh`).
 - Konfigurasi alur kerja agen pada `.agents/workflows/INSTRUCTION.md`.
+- Spesifikasi granular 6 modul bisnis dan dekomposisi fitur end-to-end pada `PRD.md`.
+- Inisialisasi dokumen rencana implementasi terpadu lintas layanan pada `docs/IMPLEMENTATION_PLAN.md`.
 
 ### Diubah
 - Penetapan eksekusi langsung pada branch `main` tanpa kewajiban branch baru khusus repositori root `workspace` (`.agents/AGENTS.md`, `docs/DECISION_LOG.md`).

@@ -15,31 +15,82 @@ Sistem mengenali lima aktor utama:
 
 ### 3. Modul Bisnis Utama & Fungsionalitas Inti
 
-#### 3.1 Modul Reservasi Paramedis (Home Care: Nurse & Physio)
-- Penjadwalan berbasis slot waktu diskret (kelipatan 60 menit atau 120 menit).
-- Mekanisme proteksi pemesanan ganda berbasis kunci dua tingkat:
-  - Tingkat 1: Soft Lock melalui distributed in-memory cache dengan TTL 15 menit (900 detik) saat checkout diinisiasi.
-  - Tingkat 2: Hard Lock melalui database level exclusion constraint saat status pesanan beralih menjadi terkonfirmasi lunas.
-- Penanganan kedaluwarsa transaksi: Pelepasan soft lock secara instan jika waktu pembayaran habis tanpa mutasi status lunas.
+#### 3.1 Modul Autentikasi & Kontrol Akses (Identity & Access Management)
+- **3.1.1 Registrasi & Autentikasi Multi-Peran:**
+  - Pendaftaran pasien via email dan kata sandi.
+  - Pendaftaran tenaga medis (Dokter, Perawat, Fisioterapis) disertai unggah berkas legalitas STR (Surat Tanda Registrasi) dan SIP (Surat Izin Praktik).
+  - Login multi-peran dengan penerbitan token JWT (disimpan pada cookie HTTP-only) dan otorisasi granular RBAC/ABAC.
+- **3.1.2 Pengelolaan Profil & Rekam Medis Dasar:**
+  - Profil pasien mencakup data demografis, kontak darurat, riwayat alergi, dan catatan medis personal.
+  - Profil tenaga medis mencakup spesialisasi, nomor STR/SIP, biografi profesional, tarif layanan, dan status verifikasi.
+- **3.1.3 Verifikasi Kredensial Tenaga Medis (Admin Approval):**
+  - Antarmuka peninjauan dokumen legalitas medis oleh admin sebelum status nakes diaktifkan (`is_verified = TRUE`).
 
-#### 3.2 Modul Telekonsultasi Real-Time
-- Interaksi telekonsultasi dibatasi strictly 30 menit per sesi terbayar.
-- Protokol komunikasi berbasis WebSocket untuk signal pertukaran SDP/ICE kandidat (WebRTC) serta teks pesan.
-- Eliminasi eksposur kredensial otentikasi primer pada URL handshake dengan mekanisme tiket sekali pakai.
-- Server-side hard timer lifecycle: Sistem secara sepihak memutus koneksi dan menandai konsultasi selesai ketika masa berlaku sesi 30 menit terpenuhi.
+#### 3.2 Modul Reservasi Kunjungan Medis (Home Care: Nurse & Physiotherapy)
+- **3.2.1 Katalog Tindakan Medis & Pencarian Nakes:**
+  - Penelusuran katalog tindakan pada master tabel `service_catalogs` (rawat luka, fisioterapi stroke, pasang infus/kateter).
+  - Filter paramedis terverifikasi berdasarkan spesialisasi, rating, ketersediaan jadwal, dan tarif.
+- **3.2.2 Reservasi Slot Waktu & Checkout (Proteksi Bentrok Jadwal):**
+  - Penjadwalan berbasis slot waktu diskret (kelipatan 60 atau 120 menit).
+  - Proteksi pemesanan ganda dua tingkat:
+    - Tingkat 1: Soft Lock melalui distributed in-memory cache Redis (TTL 900 detik) saat pesanan dibuat.
+    - Tingkat 2: Hard Lock melalui database exclusion constraint GiST saat pesanan berstatus lunas.
+  - Pelepasan kunci otomatis saat batas waktu pembayaran habis tanpa mutasi status lunas.
+- **3.2.3 Konsol Operasional Paramedis:**
+  - Konsol nakes untuk meninjau penugasan masuk dan memutasi status kunjungan (`CONFIRMED` -> `IN_TRANSIT` -> `IN_SERVICE` -> `COMPLETED`).
+- **3.2.4 Pengisian Resume Tindakan Medis:**
+  - Formulir input vital signs pasien, rincian tindakan medis, dan catatan observasi pasca-layanan.
 
-#### 3.3 Modul Dispatch Logistik Ambulans
-- Penentuan titik penjemputan berbasis validasi poligon koordinat batas operasional.
-- Alokasi armada tunggal deterministik: Satu unit armada ambulans berstatus `AVAILABLE` hanya dapat dialokasikan ke satu pesanan aktif `DISPATCHED`.
-- Perhitungan armada terdekat menggunakan rumus jarak ortodromik (Haversine formula) pada koordinat EPSG:4326 dengan verifikasi ketersediaan real-time armada.
+#### 3.3 Modul Telekonsultasi Medis Real-Time (Doctor Video & Chat)
+- **3.3.1 Reservasi & Antrean Konsultasi Dokter:**
+  - Pemilihan jadwal dokter umum atau spesialis dengan batasan kuota per sesi.
+- **3.3.2 Handshake WebSocket Terproteksi (Single-Use Ticket):**
+  - Penukaran token JWT dengan tiket acak berumur 30 detik (`POST /api/v1/consultations/{id}/ws-ticket`) untuk meniadakan eksposur kredensial otentikasi pada URL query string.
+- **3.3.3 Ruang Telekonsultasi Interaktif (Chat & WebRTC Audio/Video):**
+  - Pertukaran pesan teks real-time via WebSocket dan relai Pub/Sub Redis.
+  - Sinyal pertukaran SDP / ICE kandidat untuk koneksi video dan audio peer-to-peer WebRTC langsung pada browser.
+- **3.3.4 Terminasi Durasi Sesi Terpusat (Hard Timeout 30 Menit):**
+  - Pembatasan durasi konsultasi maksimal 1.800 detik (30 menit) per sesi.
+  - Pemantauan otomatis oleh background worker dengan terminasi sepihak koneksi WebSocket saat durasi terlewati.
+- **3.3.5 Resume Medis & Resep Elektronik (e-Prescription):**
+  - Dokter mengunggah ringkasan diagnosis, anjuran perawatan, dan resep digital setelah sesi selesai.
 
-#### 3.4 Modul Pembayaran & Integrasi Payment Gateway (Midtrans)
-- Mekanisme penagihan terintegrasi Midtrans Core API (Snap/Virtual Account/GoPay/QRIS).
-- Pengendalian idempotensi webhook secara mutlak guna menolak duplicate callback delivery.
-- Verifikasi ganda integritas payload: Pengecekan cryptographic signature hash (SHA-512) dan validasi matematis kecocokan nilai tagihan sebelum status pesanan dimutasi.
-- Alur kompensasi anomali (Late-Webhook): Eksekusi otomatis menuju status rekonsiliasi pengembalian dana (`REQUIRES_REFUND`) apabila webhook status sukses diterima setelah slot waktu terlepas dan telah diklaim transaksi lain.
+#### 3.4 Modul Logistik Ambulans Tanggap Darurat (Emergency Ambulance Dispatch)
+- **3.4.1 Permintaan Ambulans Darurat Satu-Klik:**
+  - Panggilan darurat berbasis koordinat GPS otomatis atau pemilihan titik penjemputan via peta interaktif.
+  - Validasi geospasial poligon batas area operasional yang didukung.
+- **3.4.2 Alokasi Armada Terdekat Otomatis (Nearest Fleet Selection):**
+  - Perhitungan armada terdekat berstatus `AVAILABLE` via kueri geospasial PostGIS.
+  - Alokasi armada tunggal deterministik via penguncian baris `SELECT ... FOR UPDATE SKIP LOCKED` tanpa blocking transaksi paralel.
+- **3.4.3 Konsol Dispatcher & Antarmuka Pengemudi (Driver App):**
+  - Konsol dispatcher untuk monitoring sebaran armada aktif pada peta operasional.
+  - Antarmuka pengemudi untuk penerimaan instruksi dispatch dan pelaporan status alur perjalanan (`FLEET_ASSIGNED` -> `EN_ROUTE_PICKUP` -> `ON_SCENE` -> `EN_ROUTE_HOSPITAL` -> `ARRIVED_HOSPITAL`).
+- **3.4.4 Telemetri GPS & Live Tracking Pasien:**
+  - Pengiriman koordinat GPS pengemudi secara berkala ke tabel `ambulance_telemetry_locations`.
+  - Pelacakan posisi armada real-time pada peta pemohon dengan estimasi waktu tiba (ETA).
+
+#### 3.5 Modul Transaksi, Payment Gateway & Rekonsiliasi Finansial
+- **3.5.1 Checkout Pembayaran Multi-Metode (Midtrans Snap & Core API):**
+  - Penagihan terpadu (QRIS, Virtual Account, E-Wallet) dengan verifikasi relasi polimorfik `chk_payments_single_target`.
+- **3.5.2 Pemrosesan Callback Webhook Idempoten:**
+  - Penguncian order ID via Redis mutex saat callback diproses.
+  - Verifikasi ganda: pengecekan hash kriptografis SHA-512 dan kesesuaian nilai nominal (`gross_amount == total_amount`).
+  - Pencatatan riwayat webhook pada tabel `payment_webhook_events` untuk menolak callback duplikat.
+- **3.5.3 Rekonsiliasi Otomatis & Kompensasi Pembayaran Terlambat (Auto-Refund Ledger):**
+  - Deteksi webhook sukses yang tiba setelah slot pesanan kedaluwarsa atau direbut pesanan lain.
+  - Mutasi status pesanan ke `REQUIRES_REFUND` dan pencatatan ledger kompensasi kredit otomatis.
+
+#### 3.6 Modul Administrasi Platform & Audit Operasional (Admin Console)
+- **3.6.1 Manajemen Master Data Layanan & Armada:**
+  - Pengelolaan katalog tindakan medis, tarif referensi, dan relasi kompetensi paramedis.
+  - Registrasi armada ambulans, tipe fasilitas medis kendaraan, dan nomor identifikasi kendaraan.
+- **3.6.2 Audit Ledger Finansial & Penyelesaian Refund:**
+  - Rekapitulasi mutasi kredit/debit, pemeriksaan inkonsistensi transaksi, dan antarmuka eksekusi refund manual.
+- **3.6.3 Dashboard Pemantauan Metrik Operasional:**
+  - Pemantauan volume transaksi aktif, durasi respons dispatch armada, dan tingkat utilisasi paramedis.
 
 ### 4. Business Invariant Rules (Aturan Baku Sistem)
+
 
 #### Invariant INV-01: Exclusion Constraint Overlap
 Tidak boleh ada dua reservasi aktif atau terkonfirmasi (`CONFIRMED`, `IN_TRANSIT`, `IN_SERVICE`) yang menempati penyedia layanan medis yang sama (`healthcare_provider_id`) dengan rentang waktu layanan (`booking_period`) yang saling beririsan (`&&`).
