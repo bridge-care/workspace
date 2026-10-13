@@ -92,3 +92,43 @@ docker compose down -v --remove-orphans
 ```
   - *Kapan Dijalankan:* Hanya saat ingin mereset total basis data ke kondisi awal kosong (zero-state) untuk pengujian bootstrap ulang.
   - *Peringatan:* Menghapus seluruh tabel dan rekaman data di PostgreSQL dan Redis.
+
+### 5. Protokol Notifikasi Kredensial & Variabel Lingkungan Sensitif
+
+1. Setiap kali modul baru membutuhkan kredensial pihak ketiga (seperti Midtrans Server/Client Key, JWT Secret, atau API token eksternal), Agent WAJIB secara proaktif memberikan instruksi eksplisit kepada pengguna untuk mengisi variabel tersebut secara manual pada berkas `.env`.
+2. Agent dilarang mengasumsikan nilai rahasia atau menuliskan kredensial privat ke dalam repositori Git.
+3. Berkas `.env.example` wajib selalu disinkronkan secara paralel dengan nilai contoh yang valid.
+
+### 6. Protokol Kepatuhan Linter, Analisis Kualitas Kode, & Formatter Pra-Commit
+
+Agent WAJIB mematuhi dan menjalankan verifikasi linter, analisis statis, serta perapian kode (formatting) pada berkas yang dimodifikasi sebelum meminta izin commit atau menyajikan rekomendasi Git commit kepada pengguna:
+
+#### 6.1 Protokol Repositori Frontend (`frontend/`)
+1. Wajib menjalankan analisis linter menggunakan ESLint v9 Flat Config dan memastikan zero error:
+```bash
+npm run lint
+```
+2. Wajib menjalankan formatter Prettier sesaat sebelum pengajuan commit:
+```bash
+npm run format
+```
+3. Formatter Prettier dilarang dieksekusi di tengah proses pengerjaan; eksekusi dilakukan di akhir sebelum pengajuan izin commit.
+4. Berkas dokumentasi Markdown (`*.md`) dilarang diformat via Prettier dan wajib diabaikan melalui `.prettierignore`.
+
+#### 6.2 Protokol Repositori Backend (`backend/`)
+1. Wajib menjalankan perapian kode idiomatis Go:
+```bash
+gofmt -s -w .
+```
+2. Wajib menjalankan analisis statis bawaan Go:
+```bash
+go vet ./...
+```
+3. Wajib memverifikasi kepatuhan linter kualitas dan keamanan kode:
+```bash
+golangci-lint run
+```
+4. Dilarang menuliskan komentar dalam bentuk apa pun di dalam codeblock.
+
+#### 6.3 Syarat Mutlak Pra-Commit
+Dilarang menyajikan instruksi commit atau meminta persetujuan commit kepada pengguna sebelum seluruh rangkaian linter dan formatter di atas lolos verifikasi tanpa kendala.

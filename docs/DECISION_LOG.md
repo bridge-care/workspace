@@ -29,3 +29,17 @@
 - **Konteks:** Root orchestrator meta-repository `bridge-care/workspace` hanya mengelola konfigurasi container, reverse proxy, skrip lingkungan, dan berkas instruksi agen tanpa logika bisnis aplikasi langsung.
 - **Keputusan:** Menghapus kewajiban feature branch pada root workspace. Seluruh perubahan orkestrasi dieksekusi langsung pada branch `main`.
 - **Konsekuensi:** Mengeliminasi overhead PR dan alur konfirmasi percabangan saat mengelola konfigurasi lingkungan lokal, sementara isolasi repositori service (`backend` dan `frontend`) tetap beroperasi dengan feature branch dan PR.
+
+## ADR-006: Standarisasi Kepatuhan Linter dan Formatter Pra-Commit
+- **Status:** Diterima
+- **Konteks:** Menjaga konsistensi gaya kode, mencegah regresi mutu, dan mengeliminasi kesalahan sintaksis sebelum kode disatukan ke repositori.
+- **Keputusan:** Menetapkan kewajiban eksekusi linter (`npm run lint` untuk frontend, `go vet` dan `golangci-lint` untuk backend) serta formatter (`npm run format` untuk frontend, `gofmt -s -w` untuk backend) sesaat sebelum pengajuan commit. Formatter Prettier dilarang dijalankan di tengah proses pengerjaan.
+- **Konsekuensi:** Agent dilarang mengajukan izin commit sebelum seluruh verifikasi linter dan perapian kode tuntas divalidasi.
+
+## ADR-007: Pemisahan Lingkup CLI Cheatsheet dan Penjadwalan Repositori Infrastructure pada Blok 7
+- **Status:** Diterima
+- **Konteks:** Diperlukan panduan operasional CLI yang komprehensif tanpa melanggar otonomi repositori layanan, serta kejelasan jadwal inisiasi repositori `infrastructure` guna mencegah *premature engineering*.
+- **Keputusan:** Membagi berkas CLI Cheatsheet menjadi dua lingkup: dokumen terpadu di root (`docs/CLI_CHEATSHEET.md`) khusus untuk manajemen kontainer Docker Compose dan orkestrasi lintas layanan, serta dokumen spesifik domain di sub-repositori (`backend/docs/CLI_CHEATSHEET.md` dan `frontend/docs/CLI_CHEATSHEET.md`). Inisialisasi repositori `infrastructure` dijadwalkan pada Blok 7 (Infrastruktur Cloud & Kesiapan Produksi) setelah seluruh modul fungsional selesai divalidasi.
+- **Konsekuensi:** Pengembang pada tingkat meta-workspace memiliki panduan operasional terpusat tanpa menghilangkan otonomi sub-repositori, dan alur pengerjaan fokus menuntaskan logika bisnis tanpa distorsi provisioning cloud prematur.
+
+

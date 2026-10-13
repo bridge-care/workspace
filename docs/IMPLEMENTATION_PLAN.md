@@ -93,6 +93,16 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
   - Konsol inspeksi mutasi ledger finansial dan aksi refund manual (`FinancialAuditLedger.tsx`).
   - Dashboard visualisasi metrik operasional (`OperationsMetricsDashboard.tsx`).
 
+#### 1.7 Matriks Pemetaan Integrasi RESTful API & WebSocket per Blok Kerja
+
+| Blok Kerja | Domain / Modul | Protokol / Method & Endpoint | Komponen Frontend Terintegrasi | Mekanisme Backend & Validasi Kritis |
+| :--- | :--- | :--- | :--- | :--- |
+| **Blok 4** | Autentikasi | `POST /api/v1/auth/register/patient`<br>`POST /api/v1/auth/register/provider`<br>`POST /api/v1/auth/login`<br>`GET /api/v1/auth/profile`<br>`POST /api/v1/auth/logout` | `LoginPage.tsx`<br>`RegisterPage.tsx`<br>`useAuthStore.ts`<br>`RoleGuard.tsx` | Hashing bcrypt, JWT token via HTTP-only cookie, RBAC/ABAC middleware. |
+| **Blok 4** | Home Care Booking | `GET /api/v1/catalogs`<br>`GET /api/v1/providers`<br>`GET /api/v1/bookings/slots`<br>`POST /api/v1/bookings`<br>`GET /api/v1/bookings/{id}`<br>`PUT /api/v1/bookings/{id}/status`<br>`POST /api/v1/bookings/{id}/summary` | `ServiceCatalogPage.tsx`<br>`ProviderDirectory.tsx`<br>`SlotBookingWizard.tsx`<br>`ProviderOrderConsole.tsx`<br>`MedicalActionSummaryForm.tsx` | Redis soft-lock 900 detik, PostgreSQL GiST exclusion constraint (`exclude_provider_overlapping_confirmed_bookings`), transisi status order. |
+| **Blok 4** | Transaksi & Payment | `POST /api/v1/payments/snap-token`<br>`POST /api/v1/payments/webhook`<br>`GET /api/v1/payments/{order_id}`<br>`GET /api/v1/admin/ledger` | `PaymentModal.tsx`<br>`PaymentStatusIndicator.tsx`<br>`BillingHistoryPage.tsx`<br>`FinancialAuditLedger.tsx` | Midtrans Snap invoice, Redis webhook mutex, hash SHA-512, tabel idempotensi `payment_webhook_events`, mutasi kompensasi `REQUIRES_REFUND`. |
+| **Blok 5** | Telekonsultasi Medis | `POST /api/v1/consultations`<br>`GET /api/v1/consultations/{id}`<br>`POST /api/v1/consultations/{id}/ws-ticket`<br>`WS /ws/consultations?ticket={ticket}`<br>`POST /api/v1/consultations/{id}/prescription` | `DoctorConsultationSchedule.tsx`<br>`useConsultationSocket.ts`<br>`useWebRTC.ts`<br>`ConsultationRoom.tsx`<br>`MedicalPrescriptionForm.tsx` | Tiket single-use Redis via Lua script, Pub/Sub channel `consultation:channel:{id}`, WebRTC SDP relay, background worker timer 1.800 detik. |
+| **Blok 6** | Logistik Ambulans | `POST /api/v1/ambulance/requests`<br>`GET /api/v1/ambulance/requests/{id}`<br>`PUT /api/v1/ambulance/requests/{id}/status`<br>`POST /api/v1/ambulance/telemetry`<br>`GET /api/v1/ambulance/fleets` | `EmergencyRequestButton.tsx`<br>`AmbulanceMap.tsx`<br>`DispatcherRadarConsole.tsx`<br>`DriverCompanionConsole.tsx`<br>`FleetManagementView.tsx` | Poligon geospasial area terlayani, PostGIS `ST_Distance`, atomic lock `SELECT ... FOR UPDATE SKIP LOCKED`, stream telemetri GPS armada. |
+
 ---
 
 ### 2. Status Eksekusi Berdasarkan Alur Kerja
@@ -103,23 +113,23 @@ Berdasarkan urutan kerja pada `.agents/workflows/INSTRUCTION.md`:
 | :--- | :--- | :--- | :--- |
 | **Blok 1** | Fondasi Workspace Orchestrator | **SELESAI** | Docker Compose, Caddyfile, `.env`, aturan trunk-based `.agents/AGENTS.md` aktif pada branch `main`. |
 | **Blok 2** | Scaffold Backend Go Modular Monolith | **SELESAI** | 5 migrasi DDL SQL, 5 modul domain, seeder, live reload Air, 22 unit test (100% lulus), merged ke `main`. |
-| **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **ANTREAN AKTIF** | Dokumen panduan siap (`UI_GUIDELINES.md`, `STATE_MANAGEMENT_MAP.md`). Kode aplikasi belum diinisialisasi. |
-| **Blok 4** | Integrasi Konkurensi Home Care & Payment | **TERJADWAL** | Menunggu penyelesaian antarmuka frontend Blok 3 untuk pengujian alur reservasi live. |
-| **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **TERJADWAL** | Menunggu penyelesaian antarmuka frontend Blok 3 untuk pengujian integrasi WebRTC dan WebSocket. |
-| **Blok 6** | Logistik Ambulans & Geospasial | **TERJADWAL** | Menunggu penyelesaian antarmuka frontend Blok 3 untuk pengujian visual tracking Leaflet. |
+| **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **SELESAI** | Vite React 19, Tailwind CSS, 8 komponen UI dasar, Zustand stores, 14 unit test Vitest, Dockerfile dev siap. |
+| **Blok 4** | Integrasi Konkurensi Home Care & Payment | **ANTREAN AKTIF** | Siap untuk implementasi domain booking, Redis soft-lock, PostgreSQL GiST exclusion, dan webhook Midtrans. |
+| **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **TERJADWAL** | Menunggu penyelesaian integrasi booking Blok 4 untuk pengujian integrasi WebRTC dan WebSocket. |
+| **Blok 6** | Logistik Ambulans & Geospasial | **TERJADWAL** | Menunggu penyelesaian telekonsultasi Blok 5 untuk pengujian visual tracking Leaflet. |
+| **Blok 7** | Infrastruktur Cloud, CI/CD & Kesiapan Produksi | **TERJADWAL** | Inisialisasi repositori Git `infrastructure`, IaC Terraform/OpenTofu, CI/CD pipelines, dan konfigurasi deployment staging. |
 
 ---
 
-### 3. Panduan Eksekusi Blok Kerja Selanjutnya (Blok 3)
+### 3. Panduan Eksekusi Blok Kerja Selanjutnya (Blok 4)
 
-1. **Pembuatan Branch Fitur:**
-   - Direktori `frontend/`: Buat branch baru `feat/frontend-scaffold`.
-2. **Inisialisasi Aplikasi:**
-   - Eksekusi instalasi Vite + React 19 + TypeScript Strict Mode.
-   - Pemasangan pustaka pendukung: Tailwind CSS, TanStack Query v5, Zustand, React Router v7, Lucide React, Leaflet, dan React Leaflet.
-3. **Penyelarasan Desain & Struktur Direktori:**
-   - Penerapan token warna dan tipografi sesuai `frontend/docs/registry/COMPONENT_TOKENS.md`.
-   - Pembentukan struktur fitur modular pada `src/features/` (`auth`, `booking`, `consultation`, `ambulance`, `payment`, `admin`).
-4. **Kontainerisasi & Integrasi Lingkungan:**
-   - Penyusunan `frontend/Dockerfile` untuk dev server dengan HMR.
-   - Verifikasi perutean reverse proxy Caddy (`http://localhost`) menuju layanan frontend.
+1. **Pembuatan Branch Fitur Backend:**
+   - Direktori `backend/`: Buat branch baru `feat/homecare-booking-concurrency`.
+2. **Implementasi Domain Booking:**
+   - Soft-lock paramedis via Redis (`SET lock:slot:{provider_id}:{slot_epoch} {user_id} NX EX 900`).
+   - Repository dengan proteksi PostgreSQL GiST exclusion constraint (`exclude_provider_overlapping_confirmed_bookings`).
+3. **Implementasi Webhook Pembayaran Midtrans:**
+   - Verifikasi SHA-512 hash (`order_id + status_code + gross_amount + server_key`).
+   - Tabel idempotensi `payment_webhook_events` dan transisi status order / refund compensation.
+4. **Pengujian Konkurensi & Rekonsiliasi:**
+   - Stress test 100 request konkuren terhadap slot yang sama.

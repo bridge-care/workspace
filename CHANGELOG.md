@@ -14,6 +14,11 @@ Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini
 - Konfigurasi alur kerja agen pada `.agents/workflows/INSTRUCTION.md`.
 - Spesifikasi granular 6 modul bisnis dan dekomposisi fitur end-to-end pada `PRD.md`.
 - Inisialisasi dokumen rencana implementasi terpadu lintas layanan pada `docs/IMPLEMENTATION_PLAN.md`.
+- Ketetapan seksi 5 protokol notifikasi kredensial sensitif pada `.agents/AGENTS.md`.
+- Ketetapan seksi 6 protokol kepatuhan linter dan formatter pra-commit pada `.agents/AGENTS.md`.
+- Panduan operasional perintah Docker Compose dan orkestrator lintas layanan pada `docs/CLI_CHEATSHEET.md`.
+- Penjadwalan Blok 7 untuk inisialisasi repositori `infrastructure` pada `.agents/workflows/INSTRUCTION.md` dan `docs/IMPLEMENTATION_PLAN.md`.
+
 
 ### Diubah
 - Penetapan eksekusi langsung pada branch `main` tanpa kewajiban branch baru khusus repositori root `workspace` (`.agents/AGENTS.md`, `docs/DECISION_LOG.md`).

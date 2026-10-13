@@ -39,3 +39,11 @@ Dokumen ini memetakan urutan kerja sistematis untuk konstruksi platform Bridge C
 - Implementasi validasi poligon koordinat penjemputan.
 - Implementasi algoritma alokasi armada via `SELECT ... FOR UPDATE SKIP LOCKED` dengan fallback Haversine.
 - Implementasi tracking posisi armada dan antarmuka peta Leaflet.
+
+## Blok 7: Infrastruktur Cloud, CI/CD Pipeline & Kesiapan Produksi
+- Inisialisasi repositori Git independen pada direktori `infrastructure/`.
+- Setup Infrastructure as Code (Terraform / OpenTofu) untuk provisioning resource basis data PostgreSQL PostGIS, cluster Redis, dan relay Coturn WebRTC.
+- Setup template pipeline continuous integration & delivery (CI/CD GitHub Actions) lintas repositori `backend` dan `frontend`.
+- Setup reverse proxy produksi dan manajemen sertifikat SSL otomatis.
+- Verifikasi deployment staging dan uji integrasi sistem terdistribusi.
+
