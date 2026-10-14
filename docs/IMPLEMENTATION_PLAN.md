@@ -114,22 +114,23 @@ Berdasarkan urutan kerja pada `.agents/workflows/INSTRUCTION.md`:
 | **Blok 1** | Fondasi Workspace Orchestrator | **SELESAI** | Docker Compose, Caddyfile, `.env`, aturan trunk-based `.agents/AGENTS.md` aktif pada branch `main`. |
 | **Blok 2** | Scaffold Backend Go Modular Monolith | **SELESAI** | 5 migrasi DDL SQL, 5 modul domain, seeder, live reload Air, 22 unit test (100% lulus), merged ke `main`. |
 | **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **SELESAI** | Vite React 19, Tailwind CSS, 8 komponen UI dasar, Zustand stores, 14 unit test Vitest, Dockerfile dev siap. |
-| **Blok 4** | Integrasi Konkurensi Home Care & Payment | **ANTREAN AKTIF** | Siap untuk implementasi domain booking, Redis soft-lock, PostgreSQL GiST exclusion, dan webhook Midtrans. |
-| **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **TERJADWAL** | Menunggu penyelesaian integrasi booking Blok 4 untuk pengujian integrasi WebRTC dan WebSocket. |
+| **Blok 4** | Integrasi Konkurensi Home Care & Payment | **SELESAI** | Redis soft-lock slot epoch, webhook mutex 30s, verifikasi nominal tagihan, Snap token riil, 100 concurrent test (1 sukses 99 konflik), serta UI booking, auth, dan payment modal. |
+| **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **ANTREAN AKTIF** | Siap untuk implementasi tiket WebSocket single-use Redis Lua, signaling WebRTC, dan worker timer 30 menit. |
 | **Blok 6** | Logistik Ambulans & Geospasial | **TERJADWAL** | Menunggu penyelesaian telekonsultasi Blok 5 untuk pengujian visual tracking Leaflet. |
 | **Blok 7** | Infrastruktur Cloud, CI/CD & Kesiapan Produksi | **TERJADWAL** | Inisialisasi repositori Git `infrastructure`, IaC Terraform/OpenTofu, CI/CD pipelines, dan konfigurasi deployment staging. |
 
 ---
 
-### 3. Panduan Eksekusi Blok Kerja Selanjutnya (Blok 4)
+### 3. Panduan Eksekusi Blok Kerja Selanjutnya (Blok 5)
 
-1. **Pembuatan Branch Fitur Backend:**
-   - Direktori `backend/`: Buat branch baru `feat/homecare-booking-concurrency`.
-2. **Implementasi Domain Booking:**
-   - Soft-lock paramedis via Redis (`SET lock:slot:{provider_id}:{slot_epoch} {user_id} NX EX 900`).
-   - Repository dengan proteksi PostgreSQL GiST exclusion constraint (`exclude_provider_overlapping_confirmed_bookings`).
-3. **Implementasi Webhook Pembayaran Midtrans:**
-   - Verifikasi SHA-512 hash (`order_id + status_code + gross_amount + server_key`).
-   - Tabel idempotensi `payment_webhook_events` dan transisi status order / refund compensation.
-4. **Pengujian Konkurensi & Rekonsiliasi:**
-   - Stress test 100 request konkuren terhadap slot yang sama.
+1. **Pembuatan Branch Fitur Telekonsultasi:**
+   - Direktori `backend/`: Buat branch baru `feat/teleconsultation-realtime-gateway`.
+   - Direktori `frontend/`: Buat branch baru `feat/teleconsultation-webrtc-ui`.
+2. **Implementasi Tiket Tunggal WebSocket:**
+   - Endpoint `POST /api/v1/consultations/{id}/ws-ticket` menerbitkan tiket acak berumur 30 detik.
+   - Handshake WebSocket memvalidasi dan memusnahkan tiket secara atomik via script Lua Redis (`DEL`).
+3. **Orkestrasi Signaling WebRTC & Relai Obrolan:**
+   - Relai frame teks dan kandidat SDP/ICE melalui Redis Pub/Sub channel `consultation:channel:{id}`.
+4. **Enforcement Batas Waktu 30 Menit:**
+   - Background worker memantau durasi sesi konsultasi dan mengeksekusi terminasi frame WebSocket saat mencapai 1.800 detik.
+

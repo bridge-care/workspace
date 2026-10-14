@@ -44,6 +44,8 @@ services:
       target: dev
     container_name: bridgecare_backend
     restart: unless-stopped
+    env_file:
+      - ./backend/.env
     environment:
       APP_ENV: development
       HTTP_PORT: 8080
@@ -51,7 +53,6 @@ services:
       DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
-      MIDTRANS_SERVER_KEY: dummy_midtrans_server_key
       JWT_SECRET: dummy_super_secret_jwt_key
     volumes:
       - ./backend:/app
@@ -67,6 +68,8 @@ services:
     container_name: bridgecare_backend_worker
     restart: unless-stopped
     command: ["go", "run", "cmd/worker/main.go"]
+    env_file:
+      - ./backend/.env
     environment:
       APP_ENV: development
       DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
@@ -84,6 +87,8 @@ services:
       dockerfile: Dockerfile
     container_name: bridgecare_frontend
     restart: unless-stopped
+    env_file:
+      - ./frontend/.env
     environment:
       VITE_API_URL: http://localhost/api
       VITE_WS_URL: ws://localhost/ws

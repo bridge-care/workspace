@@ -12,5 +12,8 @@ infrastructure/
 data/
 caddy/data/
 caddy/config/
-*.env
-!*.env.example
+.env
+.env.*
+*.local
+!.env.example
+
