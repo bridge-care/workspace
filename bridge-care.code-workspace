@@ -25,7 +25,53 @@
       "**/.DS_Store": true,
       "**/Thumbs.db": true,
     },
+    "files.trimTrailingWhitespace": true,
+    "files.insertFinalNewline": true,
     "editor.tabSize": 2,
     "editor.insertSpaces": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit",
+    },
+    "[go]": {
+      "editor.tabSize": 4,
+      "editor.insertSpaces": false,
+      "editor.defaultFormatter": "golang.go",
+      "editor.formatOnSave": true,
+    },
+    "[typescript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true,
+    },
+    "[typescriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true,
+    },
+    "[javascript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true,
+    },
+    "[json]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true,
+    },
+    "[markdown]": {
+      "editor.defaultFormatter": null,
+      "editor.formatOnSave": false,
+    },
+    "go.useLanguageServer": true,
+    "go.formatTool": "gofmt",
+    "go.lintTool": "golangci-lint",
+    "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+  },
+  "extensions": {
+    "recommendations": [
+      "golang.go",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "bradlc.vscode-tailwindcss",
+      "ckolkman.vscode-postgres",
+      "ms-azuretools.vscode-docker",
+      "mattpocock.ts-error-translator",
+    ],
   },
 }

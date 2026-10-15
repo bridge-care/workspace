@@ -115,7 +115,9 @@ Berdasarkan urutan kerja pada `.agents/workflows/INSTRUCTION.md`:
 | **Blok 2** | Scaffold Backend Go Modular Monolith | **SELESAI** | 5 migrasi DDL SQL, 5 modul domain, seeder, live reload Air, 22 unit test (100% lulus), merged ke `main`. |
 | **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **SELESAI** | Vite React 19, Tailwind CSS, 8 komponen UI dasar, Zustand stores, 14 unit test Vitest, Dockerfile dev siap. |
 | **Blok 4** | Integrasi Konkurensi Home Care & Payment | **SELESAI** | Redis soft-lock slot epoch, webhook mutex 30s, verifikasi nominal tagihan, Snap token riil, 100 concurrent test (1 sukses 99 konflik), serta UI booking, auth, dan payment modal. |
+| **Fondasi** | Setup Fondasi Rekayasa Perangkat Lunak Senior | **SELESAI** | IDE multi-root, `log/slog` JSON + `X-Request-ID`, narasi audit trail, RBAC/ABAC granular, FCM & Gmail SMTP, multipart storage volume, Swagger UI, serta batas presisi DB (migrasi 000008). |
 | **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **ANTREAN AKTIF** | Siap untuk implementasi tiket WebSocket single-use Redis Lua, signaling WebRTC, dan worker timer 30 menit. |
+
 | **Blok 6** | Logistik Ambulans & Geospasial | **TERJADWAL** | Menunggu penyelesaian telekonsultasi Blok 5 untuk pengujian visual tracking Leaflet. |
 | **Blok 7** | Infrastruktur Cloud, CI/CD & Kesiapan Produksi | **TERJADWAL** | Inisialisasi repositori Git `infrastructure`, IaC Terraform/OpenTofu, CI/CD pipelines, dan konfigurasi deployment staging. |
 

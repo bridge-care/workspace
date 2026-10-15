@@ -18,6 +18,9 @@ Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini
 - Ketetapan seksi 6 protokol kepatuhan linter dan formatter pra-commit pada `.agents/AGENTS.md`.
 - Panduan operasional perintah Docker Compose dan orkestrator lintas layanan pada `docs/CLI_CHEATSHEET.md`.
 - Penjadwalan Blok 7 untuk inisialisasi repositori `infrastructure` pada `.agents/workflows/INSTRUCTION.md` dan `docs/IMPLEMENTATION_PLAN.md`.
+- Konfigurasi standarisasi linter, formatter multi-bahasa, dan rekomendasi ekstensi pada multi-root workspace (`bridge-care.code-workspace`).
+- Alokasi volume penyimpanan lokal `uploads_data` untuk dokumen kredensial medis pada `docker-compose.yml`.
+- Sinkronisasi status penyelesaian fondasi rekayasa perangkat lunak pada `docs/IMPLEMENTATION_PLAN.md`.
 
 
 ### Diubah
