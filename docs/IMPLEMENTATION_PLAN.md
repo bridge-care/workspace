@@ -116,23 +116,22 @@ Berdasarkan urutan kerja pada `.agents/workflows/INSTRUCTION.md`:
 | **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **SELESAI** | Vite React 19, Tailwind CSS, 8 komponen UI dasar, Zustand stores, 14 unit test Vitest, Dockerfile dev siap. |
 | **Blok 4** | Integrasi Konkurensi Home Care & Payment | **SELESAI** | Redis soft-lock slot epoch, webhook mutex 30s, verifikasi nominal tagihan, Snap token riil, 100 concurrent test (1 sukses 99 konflik), serta UI booking, auth, dan payment modal. |
 | **Fondasi** | Setup Fondasi Rekayasa Perangkat Lunak Senior | **SELESAI** | IDE multi-root, `log/slog` JSON + `X-Request-ID`, narasi audit trail, RBAC/ABAC granular, FCM & Gmail SMTP, multipart storage volume, Swagger UI, serta batas presisi DB (migrasi 000008). |
-| **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **ANTREAN AKTIF** | Siap untuk implementasi tiket WebSocket single-use Redis Lua, signaling WebRTC, dan worker timer 30 menit. |
-
-| **Blok 6** | Logistik Ambulans & Geospasial | **TERJADWAL** | Menunggu penyelesaian telekonsultasi Blok 5 untuk pengujian visual tracking Leaflet. |
+| **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **SELESAI** | Broker real-time Redis Pub/Sub, tiket single-use Lua, aktivasi kehadiran ganda, SLA ruang tunggu 10m, batas 30m, WebRTC React 19 UI, dan e-prescription. |
+| **Blok 6** | Logistik Ambulans & Geospasial | **ANTREAN AKTIF** | Siap untuk implementasi validasi poligon koordinat, alokasi armada atomik FOR UPDATE SKIP LOCKED, stream GPS, dan pelacakan Leaflet. |
 | **Blok 7** | Infrastruktur Cloud, CI/CD & Kesiapan Produksi | **TERJADWAL** | Inisialisasi repositori Git `infrastructure`, IaC Terraform/OpenTofu, CI/CD pipelines, dan konfigurasi deployment staging. |
 
 ---
 
-### 3. Panduan Eksekusi Blok Kerja Selanjutnya (Blok 5)
+### 3. Panduan Eksekusi Blok Kerja Selanjutnya (Blok 6)
 
-1. **Pembuatan Branch Fitur Telekonsultasi:**
-   - Direktori `backend/`: Buat branch baru `feat/teleconsultation-realtime-gateway`.
-   - Direktori `frontend/`: Buat branch baru `feat/teleconsultation-webrtc-ui`.
-2. **Implementasi Tiket Tunggal WebSocket:**
-   - Endpoint `POST /api/v1/consultations/{id}/ws-ticket` menerbitkan tiket acak berumur 30 detik.
-   - Handshake WebSocket memvalidasi dan memusnahkan tiket secara atomik via script Lua Redis (`DEL`).
-3. **Orkestrasi Signaling WebRTC & Relai Obrolan:**
-   - Relai frame teks dan kandidat SDP/ICE melalui Redis Pub/Sub channel `consultation:channel:{id}`.
-4. **Enforcement Batas Waktu 30 Menit:**
-   - Background worker memantau durasi sesi konsultasi dan mengeksekusi terminasi frame WebSocket saat mencapai 1.800 detik.
+1. **Pembuatan Branch Fitur Logistik Ambulans:**
+   - Direktori `backend/`: Buat branch baru `feat/ambulance-dispatch-logistics`.
+   - Direktori `frontend/`: Buat branch baru `feat/ambulance-leaflet-tracking`.
+2. **Implementasi Validasi Geospasial & Alokasi Atomik:**
+   - Validasi poligon batas area jangkauan operasional terlayani.
+   - Seleksi armada terdekat berstatus `AVAILABLE` via fungsi PostGIS `ST_Distance` dan `SELECT ... FOR UPDATE SKIP LOCKED`.
+3. **Telemetri GPS & Visualisasi Peta Leaflet:**
+   - Stream data posisi armada berkala ke tabel `ambulance_telemetry_locations`.
+   - Komponen peta interaktif Leaflet untuk pemantauan live armada oleh pemohon dan konsol dispatcher.
+
 

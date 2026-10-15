@@ -42,4 +42,19 @@
 - **Keputusan:** Membagi berkas CLI Cheatsheet menjadi dua lingkup: dokumen terpadu di root (`docs/CLI_CHEATSHEET.md`) khusus untuk manajemen kontainer Docker Compose dan orkestrasi lintas layanan, serta dokumen spesifik domain di sub-repositori (`backend/docs/CLI_CHEATSHEET.md` dan `frontend/docs/CLI_CHEATSHEET.md`). Inisialisasi repositori `infrastructure` dijadwalkan pada Blok 7 (Infrastruktur Cloud & Kesiapan Produksi) setelah seluruh modul fungsional selesai divalidasi.
 - **Konsekuensi:** Pengembang pada tingkat meta-workspace memiliki panduan operasional terpusat tanpa menghilangkan otonomi sub-repositori, dan alur pengerjaan fokus menuntaskan logika bisnis tanpa distorsi provisioning cloud prematur.
 
+## ADR-008: Pemicu Sesi Telekonsultasi Berbasis Kehadiran Ganda dan Batas Waktu Ruang Tunggu
+- **Status:** Diterima
+- **Konteks:** Menjalankan timer 30 menit saat pasien terhubung sendirian memicu sengketa pengembalian dana dan ketidakadilan transaksi jika dokter terlambat bergabung. Sebaliknya, membiarkan sesi tanpa batas kehadiran dokter berisiko menahan alokasi dana dan status pasien tanpa kepastian.
+- **Keputusan:** Mengadopsi mekanisme aktivasi berbasis kehadiran ganda (*Dual Presence Activation*):
+  1. Pasien yang masuk terlebih dahulu ditempatkan pada status antrean ruang tunggu (`PAID_WAITING_DOCTOR`).
+  2. Timestamp `actual_started_at = NOW()` dan status `ACTIVE` baru dicatat saat kedua belah pihak (Dokter dan Pasien) telah terhubung secara simultan di ruangan real-time WebSocket, menandai mulainya hitung mundur 1.800 detik.
+  3. Diberlakukan batas toleransi kehadiran dokter (*Attendance SLA*) selama 10 menit. Jika dokter tidak hadir dalam rentang tersebut, background worker otomatis memutasi status sesi menjadi `EXPIRED` dan memicu alur kompensasi pengembalian dana (`REQUIRES_REFUND`).
+- **Konsekuensi:** Menghilangkan sengketa pengurangan durasi sepihak bagi pasien, menjamin hak durasi interaksi medis utuh selama 30 menit, dan menjaga disiplin ketersediaan nakes melalui pembatalan otomatis terukur.
+
+## ADR-009: Standardisasi Modul Kemampuan Agen Terkurasi Berbasis Open Standard (.agents/skills/)
+- **Status:** Diterima
+- **Konteks:** Agen memerlukan panduan eksekusi teknis yang selaras dengan arsitektur Bridge Care tanpa bergantung pada aturan generik eksternal yang melanggar invarian sistem.
+- **Keputusan:** Mengadopsi open standard Agent Skills (`SKILL.md`) dengan struktur direktori mandiri (`scripts/`, `reference/`, `assets/`) yang difilter ketat dari repositori publik untuk 4 domain: Golang modular monolith (`chi/v5`), PostgreSQL PostGIS (`btree_gist`), React 19 TanStack Query v5, dan idempotensi pembayaran Midtrans.
+- **Konsekuensi:** Agen memuat panduan prosedural secara on-demand berbasis progressive disclosure tanpa membebani konteks prompt secara permanen.
+
 
