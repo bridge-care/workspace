@@ -29,6 +29,7 @@ Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini
 - Pertukaran lampiran berkas dokumen dan foto klinis pada chat telekonsultasi via volume `uploads_data`.
 - Peringatan batas waktu `SESSION_WARNING` pada sisa durasi 60 detik dan terminasi sepihak kode RFC 6455 `1000 Normal Closure` pada menit ke-30.
 - Inisialisasi 4 modul kemampuan agen terkurasi pada direktori `.agents/skills/` (`golang-modular-service`, `postgresql-postgis-engine`, `react-tanstack-spatial`, `payment-idempotency-engine`).
+- Dokumentasi panduan operasional mode hybrid lokal dan pemeliharaan Docker Engine headless WSL2 pada `docs/CLI_CHEATSHEET.md`.
 
 
 

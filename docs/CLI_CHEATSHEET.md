@@ -54,7 +54,17 @@ docker compose logs -f backend caddy postgres redis
 docker compose down
 ```
 
-### F. Pembersihan Total Kontainer dan Volume Basis Data
+### F. Menghentikan Layanan Aplikasi Tanpa Mematikan Basis Data
+```bash
+docker compose stop backend backend-worker frontend caddy
+```
+
+### G. Memulai Kembali Layanan Aplikasi yang Dihentikan
+```bash
+docker compose start backend backend-worker frontend caddy
+```
+
+### H. Pembersihan Total Kontainer dan Volume Basis Data
 ```bash
 docker compose down -v --remove-orphans
 ```
@@ -126,3 +136,53 @@ npm --prefix frontend run test:coverage
 ```bash
 npm --prefix frontend run build
 ```
+
+---
+
+## 5. Mode Alur Kerja Hybrid (Hemat Memori Pengembangan Lokal)
+
+### A. Menjalankan Dependensi Infrastruktur di Kontainer
+```bash
+docker compose up -d postgres redis
+```
+
+### B. Menjalankan Server REST API di Terminal Host Lokal
+```bash
+cd backend && go run cmd/api/main.go
+```
+
+### C. Menjalankan Frontend Web SPA di Terminal Host Lokal
+```bash
+cd frontend && npm run dev
+```
+
+### D. Menjalankan Background Worker di Terminal Host Lokal (On-Demand)
+```bash
+cd backend && go run cmd/worker/main.go
+```
+
+---
+
+## 6. Pemeliharaan dan Troubleshooting Engine Docker Headless WSL2
+
+### A. Memeriksa Status Layanan Docker Daemon di WSL2
+```bash
+wsl -u root -e systemctl status docker
+```
+
+### B. Menyalakan Ulang Layanan Docker Daemon di WSL2
+```bash
+wsl -u root -e systemctl restart docker
+```
+
+### C. Mengosongkan Cache Lookup Perintah pada Git Bash
+```bash
+hash -r
+```
+
+### D. Merestart Virtual Machine WSL2 dan Alokasi Memori
+PowerShell:
+```powershell
+wsl --shutdown
+```
+
