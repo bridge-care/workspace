@@ -15,7 +15,7 @@ services:
       - frontend
 
   postgres:
-    image: postgis/postgis:16-3.4-alpine
+    image: postgis/postgis:16-3.5-alpine
     container_name: bridgecare_postgres
     restart: unless-stopped
     environment:
@@ -26,9 +26,15 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bridgecare_user -d bridgecare_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   redis:
-    image: redis:7.2-alpine
+    image: redis:8.10-alpine
     container_name: bridgecare_redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
@@ -36,6 +42,29 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    container_name: bridgecare_mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
   backend:
     build:
@@ -54,12 +83,19 @@ services:
       REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
       JWT_SECRET: dummy_super_secret_jwt_key
+      JWT_REFRESH_SECRET: dummy_super_secret_refresh_key
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
     volumes:
       - ./backend:/app
       - uploads_data:/var/data/uploads
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
 
   backend-worker:
     build:
@@ -76,12 +112,19 @@ services:
       DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
+      JWT_REFRESH_SECRET: dummy_super_secret_refresh_key
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
     volumes:
       - ./backend:/app
       - uploads_data:/var/data/uploads
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
 
   frontend:
     build:

@@ -30,10 +30,11 @@ bash scripts/setup.sh
 docker compose up -d
 ```
 
-### B. Menjalankan Layanan Basis Data dan Cache Saja
+### B. Menjalankan Layanan Basis Data, Cache, dan Email Uji Saja
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres redis mailpit
 ```
+Catatan pengembangan di workstation dengan layanan shared Docker (`local-postgres`, `local-redis`, `local-mailpit` pada port `5432`, `6379`, dan `1025`): lewati perintah compose di atas lalu arahkan `backend/.env` ke basis data terisolasi `bridgecare_dev` dan Redis DB index `7`.
 
 ### C. Memeriksa Status Kontainer Aktif
 ```bash
