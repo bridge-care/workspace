@@ -4,8 +4,7 @@ services:
     container_name: bridgecare_caddy
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:${CADDY_HTTP_PORT:-28488}:80"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -23,7 +22,7 @@ services:
       POSTGRES_PASSWORD: bridgecare_password
       POSTGRES_DB: bridgecare_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-28482}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -39,7 +38,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-28483}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -57,8 +56,8 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-28485}:1025"
+      - "127.0.0.1:${MAILPIT_WEB_PORT:-28486}:8025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -73,15 +72,19 @@ services:
       target: dev
     container_name: bridgecare_backend
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-28480}:8080"
     env_file:
       - ./backend/.env
     environment:
       APP_ENV: development
+      HTTP_HOST: 0.0.0.0
       HTTP_PORT: 8080
       PORT: 8080
       DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
+      CORS_ALLOWED_ORIGINS: http://127.0.0.1:28481,http://localhost:28481,http://127.0.0.1:${CADDY_HTTP_PORT:-28488},http://localhost:${CADDY_HTTP_PORT:-28488}
       JWT_SECRET: dummy_super_secret_jwt_key
       JWT_REFRESH_SECRET: dummy_super_secret_refresh_key
       SMTP_HOST: mailpit
@@ -135,8 +138,12 @@ services:
     env_file:
       - ./frontend/.env
     environment:
-      VITE_API_URL: http://localhost/api
-      VITE_WS_URL: ws://localhost/ws
+      VITE_API_URL: /api
+      VITE_WS_URL: /ws
+      VITE_DEV_HOST: 0.0.0.0
+      VITE_DEV_PORT: 5173
+      VITE_HMR_CLIENT_PORT: ${CADDY_HTTP_PORT:-28488}
+      VITE_PROXY_TARGET: http://backend:8080
     depends_on:
       - backend
 

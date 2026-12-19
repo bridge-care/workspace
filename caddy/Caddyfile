@@ -1,4 +1,4 @@
-localhost {
+:80 {
     encode gzip zstd
 
     handle /api/* {
@@ -6,6 +6,18 @@ localhost {
     }
 
     handle /ws/* {
+        reverse_proxy backend:8080
+    }
+
+    handle /swagger {
+        reverse_proxy backend:8080
+    }
+
+    handle /swagger/* {
+        reverse_proxy backend:8080
+    }
+
+    handle /uploads/* {
         reverse_proxy backend:8080
     }
 

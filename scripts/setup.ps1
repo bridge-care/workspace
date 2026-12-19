@@ -17,8 +17,8 @@ try {
     exit 1
 }
 
-Write-Host "Mengunduh image pihak ketiga resmi (PostgreSQL PostGIS, Redis, Caddy)..." -ForegroundColor Cyan
-docker compose pull postgres redis caddy
+Write-Host "Mengunduh image pihak ketiga resmi (PostgreSQL PostGIS, Redis, Mailpit, Caddy)..." -ForegroundColor Cyan
+docker compose pull postgres redis mailpit caddy
 
 $repos = @("backend", "frontend")
 foreach ($repo in $repos) {
@@ -32,5 +32,5 @@ foreach ($repo in $repos) {
 Write-Host ""
 Write-Host "Setup workspace lokal berhasil diselesaikan." -ForegroundColor Cyan
 Write-Host "Instruksi selanjutnya:" -ForegroundColor White
-Write-Host "  1. Jalankan basis data dan redis: docker compose up -d postgres redis" -ForegroundColor Gray
+Write-Host "  1. Jalankan basis data, redis, dan mailpit: docker compose up -d postgres redis mailpit" -ForegroundColor Gray
 Write-Host "  2. Periksa status kontainer:       docker compose ps" -ForegroundColor Gray
