@@ -20,16 +20,17 @@ Skill ini mengatur konstruksi layanan backend Golang berbasis Clean Modular Mono
 2. Seluruh kalkulasi tarif, saldo, dan tagihan wajib menggunakan tipe desimal bertingkat presisi tetap dua digit.
 3. Nilai masukan dari request body wajib divalidasi sebelum dialirkan ke domain logic.
 
-## Verifikasi Kualitas Statis
+## Verifikasi Kualitas Statis dan Batasan CPU Lokal
 
-Jalankan rangkaian pemeriksaan berikut sebelum kode diserahkan untuk integrasi:
+Jalankan rangkaian pemeriksaan berikut dengan pembatasan penggunaan core CPU agar host lokal bersama kontainer Docker tetap responsif (`GOMAXPROCS=4` dan `--concurrency=2`):
 
 ```bash
 gofmt -s -w .
 go vet ./...
-golangci-lint run
+GOMAXPROCS=4 golangci-lint run --concurrency=2
+GOMAXPROCS=4 go test -p 2 -parallel 2 -v -race ./internal/...
 ```
 
-Perintah di atas memformat sintaksis Go, menjalankan analisis statis compiler, serta mengevaluasi aturan linter.
+Bila pengujian memakai `TEST_DATABASE_URL` dan `TEST_REDIS_URL` shared lokal, setel `-p 1` agar tidak terjadi bentrok pembersihan basis data antarpaket. Perintah di atas memformat sintaksis Go, menjalankan analisis statis compiler, mengevaluasi aturan linter secara hemat CPU, serta mengeksekusi pengujian tanpa membanjiri seluruh core prosesor.
 
 Rujukan teknis pola domain dan implementasi router Chi tersedia pada berkas [ARCHITECTURE.md](./reference/ARCHITECTURE.md).
