@@ -14,8 +14,8 @@ if ! docker info > /dev/null 2>&1; then
     exit 1
 fi
 
-echo "Mengunduh image pihak ketiga resmi (PostgreSQL PostGIS, Redis, Caddy)..."
-docker compose pull postgres redis caddy
+echo "Mengunduh image pihak ketiga resmi (PostgreSQL PostGIS, Redis, Mailpit, Caddy)..."
+docker compose pull postgres redis mailpit caddy
 
 for repo in backend frontend; do
     if [ -d "$repo/.git" ]; then
@@ -28,5 +28,5 @@ done
 echo ""
 echo "Setup workspace lokal berhasil diselesaikan."
 echo "Instruksi selanjutnya:"
-echo "  1. Jalankan basis data dan redis: docker compose up -d postgres redis"
+echo "  1. Jalankan basis data, redis, dan mailpit: docker compose up -d postgres redis mailpit"
 echo "  2. Periksa status kontainer:       docker compose ps"

@@ -34,7 +34,20 @@ docker compose up -d
 ```bash
 docker compose up -d postgres redis mailpit
 ```
-Catatan pengembangan di workstation dengan layanan shared Docker (`local-postgres`, `local-redis`, `local-mailpit` pada port `5432`, `6379`, dan `1025`): lewati perintah compose di atas lalu arahkan `backend/.env` ke basis data terisolasi `bridgecare_dev` dan Redis DB index `7`.
+
+### Peta Alokasi Port Lokal (`127.0.0.1`)
+
+| Layanan | Port Internal Kontainer | Port Host | Variabel Lingkungan |
+| :--- | :--- | :--- | :--- |
+| Backend API dan WebSocket | `8080` | `28480` | `BACKEND_HOST_PORT` |
+| Frontend Vite Dev Server (Host) | `5173` | `28481` | `FRONTEND_HOST_PORT` |
+| PostgreSQL 16 + PostGIS | `5432` | `28482` | `POSTGRES_HOST_PORT` |
+| Redis 8 | `6379` | `28483` | `REDIS_HOST_PORT` |
+| Mailpit SMTP | `1025` | `28485` | `MAILPIT_SMTP_PORT` |
+| Mailpit Web UI | `8025` | `28486` | `MAILPIT_WEB_PORT` |
+| Caddy Reverse Proxy HTTP | `80` | `28488` | `CADDY_HTTP_PORT` |
+
+Port `28484`, `28487`, dan `28489` dicadangkan untuk kebutuhan tambahan.
 
 ### C. Memeriksa Status Kontainer Aktif
 ```bash
@@ -144,7 +157,7 @@ npm --prefix frontend run build
 
 ### A. Menjalankan Dependensi Infrastruktur di Kontainer
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres redis mailpit
 ```
 
 ### B. Menjalankan Server REST API di Terminal Host Lokal
