@@ -124,11 +124,16 @@ gofmt -s -w .
 ```bash
 go vet ./...
 ```
-3. Wajib memverifikasi kepatuhan linter kualitas dan keamanan kode:
+3. Wajib memverifikasi kepatuhan linter kualitas dan keamanan kode dengan pembatasan konkurensi CPU:
 ```bash
-golangci-lint run
+GOMAXPROCS=4 golangci-lint run --concurrency=2
 ```
-4. Dilarang menuliskan komentar dalam bentuk apa pun di dalam codeblock.
+4. Eksekusi pengujian lokal di host wajib membatasi core CPU dan paralelisme paket agar tidak terjadi saturasi bersama kontainer Docker:
+```bash
+GOMAXPROCS=4 go test -p 2 -parallel 2 -v -race ./internal/...
+```
+Bila memakai `TEST_DATABASE_URL` dan `TEST_REDIS_URL` shared lokal, setel `-p 1`.
+5. Dilarang menuliskan komentar dalam bentuk apa pun di dalam codeblock.
 
 #### 6.3 Syarat Mutlak Pra-Commit
 Dilarang menyajikan instruksi commit atau meminta persetujuan commit kepada pengguna sebelum seluruh rangkaian linter dan formatter di atas lolos verifikasi tanpa kendala.

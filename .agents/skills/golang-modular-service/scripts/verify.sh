@@ -3,4 +3,4 @@ set -e
 
 gofmt -s -w .
 go vet ./...
-golangci-lint run
+GOMAXPROCS=4 golangci-lint run --concurrency=2
