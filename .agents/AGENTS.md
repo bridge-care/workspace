@@ -128,11 +128,11 @@ go vet ./...
 ```bash
 GOMAXPROCS=4 golangci-lint run --concurrency=2
 ```
-4. Eksekusi pengujian lokal di host wajib membatasi core CPU dan paralelisme paket agar tidak terjadi saturasi bersama kontainer Docker:
+4. Eksekusi pengujian lokal di host mengikuti profil kapasitas terhitung (kondisi normal 8 thread: `GOMAXPROCS=4`, `-p 2 -parallel 2`). Jangan menurunkan konkurensi di bawah profil terhitung tanpa alasan terukur. Jalankan ulang paket gagal/terdampak lebih dulu, lalu jalankan suite penuh dengan `-race` sekali sebagai gerbang akhir sebelum PR:
 ```bash
-GOMAXPROCS=4 go test -p 2 -parallel 2 -v -race ./internal/...
+GOMAXPROCS=4 go test -p 2 -parallel 2 -race ./internal/... ./cmd/...
 ```
-Bila memakai `TEST_DATABASE_URL` dan `TEST_REDIS_URL` shared lokal, setel `-p 1`.
+Bila memakai `TEST_DATABASE_URL` dan `TEST_REDIS_URL` shared lokal yang diekspor eksplisit (tanpa auto-load `.env`), setel `-p 1`; uji migrasi/rollback skema wajib memakai `SetupIsolatedTestEnv`.
 5. Dilarang menuliskan komentar dalam bentuk apa pun di dalam codeblock.
 
 #### 6.3 Syarat Mutlak Pra-Commit
