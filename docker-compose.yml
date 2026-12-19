@@ -133,6 +133,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: dev
     container_name: bridgecare_frontend
     restart: unless-stopped
     env_file:
@@ -144,6 +145,7 @@ services:
       VITE_DEV_PORT: 5173
       VITE_HMR_CLIENT_PORT: ${CADDY_HTTP_PORT:-28488}
       VITE_PROXY_TARGET: http://backend:8080
+      ENABLE_DEV_WEBHOOK_SIMULATOR: ${ENABLE_DEV_WEBHOOK_SIMULATOR:-false}
     depends_on:
       - backend
 

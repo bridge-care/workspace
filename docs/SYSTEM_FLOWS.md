@@ -133,4 +133,20 @@ CALLER / PATIENT               DISPATCH SERVICE               POSTGRESQL DATABAS
        |                              |                                |<- 12. Fleet En Route -------|
        |                              |-- 13. UPDATE ambulance_request>|                             |
        |                              |       (EN_ROUTE_PICKUP)        |                             |
+       |                              |                                |<- 14. Arrived Hospital ------|
+       |                              |-- 15. Generate Post-Service -->|                             |
+       |                              |       Invoice (ARRIVED_HOSPITAL)                            |
+       |<- 16. Pay via Midtrans ------|                                |                             |
+       |       (Webhook Settlement)   |-- 17. Verify SHA-512 & Amount ->|                            |
+       |                              |-- 18. UPDATE status=COMPLETED ->|                            |
 ```
+
+### 4. Alur Akses Berkas Medis & Kredensial Terproteksi
+
+Seluruh berkas STR, SIP, dan lampiran obrolan tidak lagi disajikan melalui rute publik `/uploads/*`:
+
+1. Klien mengunggah berkas melalui `POST /api/v1/uploads/documents` dengan autentikasi Bearer JWT; server menyimpan berkas di disk tertutup dan mencatat kepemilikan berkas.
+2. Respons API mengembalikan jalur internal `/api/v1/uploads/{id}` berbasis UUID.
+3. Pengambilan berkas wajib melalui `GET /api/v1/uploads/{id}` memakai header `Authorization: Bearer`. Server memverifikasi bahwa pemanggil adalah `ADMIN`, pemilik unggahan, atau peserta konsultasi yang mereferensikan berkas tersebut, lalu mengirim respons dengan `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store`, dan `Content-Disposition`.
+4. Antarmuka web memuat berkas menjadi Blob/ObjectURL sementara di memori dan mencabutnya saat komponen ditutup.
+5. Transisi `ARRIVED_HOSPITAL -> COMPLETED` pada ambulans ditolak (`HTTP 403`) bagi `AMBULANCE_DRIVER` dan `DISPATCHER`; penyelesaian dilakukan melalui webhook pelunasan Midtrans (atau pengecualian `ADMIN` bila pembayaran sudah `SETTLEMENT`/`CAPTURE`).
