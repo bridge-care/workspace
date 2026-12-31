@@ -47,13 +47,15 @@ Prasyarat: Git serta Docker dengan Docker Compose v2.
    git clone https://github.com/bridge-care/frontend.git
    ```
 
-2. Salin berkas konfigurasi. Nilai bawaannya cukup untuk pengembangan lokal.
+2. Siapkan berkas konfigurasi. Skrip setup membuat `.env` dengan password PostgreSQL acak dan mengunduh image. Di Windows, jalankan `scripts/setup.ps1`.
 
    ```bash
-   cp .env.example .env
    cp backend/.env.example backend/.env
    cp frontend/.env.example frontend/.env
+   bash scripts/setup.sh
    ```
+
+   Bila mengisi `POSTGRES_PASSWORD` sendiri, pakai huruf dan angka saja. Setelah volume database dibuat, mengganti nilai ini di `.env` tidak mengganti password di PostgreSQL, sehingga API gagal tersambung. Simpan `.env` selama volumenya masih dipakai.
 
 3. Bangun dan nyalakan seluruh layanan. Build pertama memerlukan waktu lebih lama karena mengunduh image dan dependency.
 

@@ -10,6 +10,7 @@ Dokumen ini memuat kumpulan perintah operasional terpadu pada tingkat root works
 ```bash
 cp .env.example .env
 ```
+`POSTGRES_PASSWORD` di `.env` wajib terisi sebelum layanan dinyalakan. Skrip pada bagian B mengisinya dengan nilai acak bila masih kosong, dan juga membuat `.env` bila belum ada.
 
 ### B. Otomasi Inisialisasi Workspace Lokal
 Windows PowerShell:
@@ -40,7 +41,7 @@ docker compose up -d postgres redis mailpit
 | Layanan | Port Internal Kontainer | Port Host | Variabel Lingkungan |
 | :--- | :--- | :--- | :--- |
 | Backend API dan WebSocket | `8080` | `28480` | `BACKEND_HOST_PORT` |
-| Frontend Vite Dev Server (Host) | `5173` | `28481` | `FRONTEND_HOST_PORT` |
+| Frontend Vite Dev Server (Host) | `5173` | `28481` | `VITE_DEV_PORT` di `frontend/.env` |
 | PostgreSQL 16 + PostGIS | `5432` | `28482` | `POSTGRES_HOST_PORT` |
 | Redis 8 | `6379` | `28483` | `REDIS_HOST_PORT` |
 | Mailpit SMTP | `1025` | `28485` | `MAILPIT_SMTP_PORT` |
