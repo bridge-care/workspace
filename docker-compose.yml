@@ -18,15 +18,15 @@ services:
     container_name: bridgecare_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: bridgecare_user
-      POSTGRES_PASSWORD: bridgecare_password
-      POSTGRES_DB: bridgecare_db
+      POSTGRES_USER: ${POSTGRES_USER:?isi POSTGRES_USER di .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+      POSTGRES_DB: ${POSTGRES_DB:?isi POSTGRES_DB di .env}
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-28482}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U bridgecare_user -d bridgecare_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -82,12 +82,10 @@ services:
       HTTP_HOST: 0.0.0.0
       HTTP_PORT: 8080
       PORT: 8080
-      DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
       CORS_ALLOWED_ORIGINS: http://127.0.0.1:28481,http://localhost:28481,http://127.0.0.1:${CADDY_HTTP_PORT:-28488},http://localhost:${CADDY_HTTP_PORT:-28488}
-      JWT_SECRET: dummy_super_secret_jwt_key
-      JWT_REFRESH_SECRET: dummy_super_secret_refresh_key
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
     volumes:
@@ -113,10 +111,9 @@ services:
       - ./backend/.env
     environment:
       APP_ENV: development
-      DATABASE_URL: postgres://bridgecare_user:bridgecare_password@postgres:5432/bridgecare_db?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       REDIS_ADDR: redis:6379
-      JWT_REFRESH_SECRET: dummy_super_secret_refresh_key
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
     volumes:
