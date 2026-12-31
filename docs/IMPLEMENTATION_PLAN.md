@@ -107,11 +107,11 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
 
 ### 2. Status Eksekusi Berdasarkan Alur Kerja
 
-Berdasarkan urutan kerja pada `.agents/workflows/INSTRUCTION.md`:
+Status pengerjaan setiap blok kerja:
 
 | Blok | Deskripsi Blok Kerja | Status Eksekusi | Keterangan Verifikasi |
 | :--- | :--- | :--- | :--- |
-| **Blok 1** | Fondasi Workspace Orchestrator | **SELESAI** | Docker Compose, Caddyfile, `.env`, aturan trunk-based `.agents/AGENTS.md` aktif pada branch `main`. |
+| **Blok 1** | Fondasi Workspace Orchestrator | **SELESAI** | Docker Compose, Caddyfile, `.env`, aturan trunk-based aktif pada branch `main`. |
 | **Blok 2** | Scaffold Backend Go Modular Monolith | **SELESAI** | 5 migrasi DDL SQL, 5 modul domain, seeder, live reload Air, 22 unit test (100% lulus), merged ke `main`. |
 | **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **SELESAI** | Vite React 19, Tailwind CSS, 8 komponen UI dasar, Zustand stores, 14 unit test Vitest, Dockerfile dev siap. |
 | **Blok 4** | Integrasi Konkurensi Home Care & Payment | **SELESAI** | Redis soft-lock slot epoch, webhook mutex 30s, verifikasi nominal tagihan, Snap token riil, 100 concurrent test (1 sukses 99 konflik), serta UI booking, auth, dan payment modal. |
