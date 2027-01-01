@@ -5,6 +5,8 @@
 ### 1. Eksekutif Ringkasan & Definisi Sistem
 Bridge Care adalah platform layanan kesehatan terpadu yang memfasilitasi telekonsultasi dokter umum/spesialis real-time, reservasi perawat dan fisioterapis ke rumah (home care), serta dispatch logistik ambulans tanggap darurat secara on-demand. Sistem beroperasi di bawah beban konkurensi tinggi dengan jaminan zero double-booking, verifikasi pembayaran deterministik, kepatuhan batas sesi konsultasi strictly enforced, serta auditability pada setiap mutasi finansial dan status operasional armada.
 
+Backend `main` masih berjalan sebagai modular monolith dengan relay event, saga pembayaran, dan salinan data lokal. Target [ADR-011](docs/adr/adr-011-evolusi-ke-microservices.md) adalah tujuh proses (identity, booking, consultation, ambulance, payment, notification, reporting) dengan database masing-masing pada satu server PostgreSQL. NATS JetStream membawa event; gRPC internal hanya untuk permintaan transaksi ke payment. Caddy mempertahankan URL API publik. Pemasangan dimulai di Docker Compose, lalu Kubernetes lokal.
+
 ### 2. Aktor Sistem & Batasan Akses (Role-Based Access Control)
 Sistem mengenali lima aktor utama:
 1. Patient: Konsumen layanan medis, pendaftar pesanan, inisiator panggilan ambulans.
@@ -19,7 +21,7 @@ Sistem mengenali lima aktor utama:
 - **3.1.1 Registrasi & Autentikasi Multi-Peran:**
   - Pendaftaran pasien via email dan kata sandi.
   - Pendaftaran tenaga medis (Dokter, Perawat, Fisioterapis) disertai unggah berkas legalitas STR (Surat Tanda Registrasi) dan SIP (Surat Izin Praktik).
-  - Login multi-peran dengan penerbitan token JWT (disimpan pada cookie HTTP-only) dan otorisasi granular RBAC/ABAC.
+  - Login multi-peran dengan otorisasi RBAC/ABAC. API mengirim access token dalam respons JSON; klien menggunakannya pada header `Authorization: Bearer`. Hanya refresh token yang disimpan dalam cookie `HttpOnly`.
 - **3.1.2 Pengelolaan Profil & Rekam Medis Dasar:**
   - Profil pasien mencakup data demografis, kontak darurat, riwayat alergi, dan catatan medis personal.
   - Profil tenaga medis mencakup spesialisasi, nomor STR/SIP, biografi profesional, tarif layanan, dan status verifikasi.
@@ -34,8 +36,8 @@ Sistem mengenali lima aktor utama:
   - Penjadwalan berbasis slot waktu diskret (kelipatan 60 atau 120 menit).
   - Proteksi pemesanan ganda dua tingkat:
     - Tingkat 1: Soft Lock melalui distributed in-memory cache Redis (TTL 900 detik) saat pesanan dibuat.
-    - Tingkat 2: Hard Lock melalui database exclusion constraint GiST saat pesanan berstatus lunas.
-  - Pelepasan kunci otomatis saat batas waktu pembayaran habis tanpa mutasi status lunas.
+    - Tingkat 2: PostgreSQL memakai exclusion constraint GiST saat booking dikonfirmasi.
+  - Soft lock habis 900 detik setelah diperoleh. Masa berlaku Snap 15 menit dihitung dari waktu mulai tagihan; habisnya soft lock tidak langsung mengubah status pesanan.
 - **3.2.3 Konsol Operasional Paramedis:**
   - Konsol nakes untuk meninjau penugasan masuk dan memutasi status kunjungan (`CONFIRMED` -> `IN_TRANSIT` -> `IN_SERVICE` -> `COMPLETED`).
 - **3.2.4 Pengisian Resume Tindakan Medis:**
@@ -50,7 +52,7 @@ Sistem mengenali lima aktor utama:
   - Pertukaran pesan teks real-time via WebSocket dan relai Pub/Sub Redis.
   - Sinyal pertukaran SDP / ICE kandidat untuk koneksi video dan audio peer-to-peer WebRTC langsung pada browser.
 - **3.3.4 Terminasi Durasi Sesi Terpusat (Hard Timeout 30 Menit):**
-  - Pembatasan durasi konsultasi maksimal 1.800 detik (30 menit) per sesi.
+  - Durasi maksimal 1.800 detik (30 menit) dihitung sejak sesi menjadi `ACTIVE` setelah dokter dan pasien sama-sama hadir di ruang WebSocket.
   - Pemantauan otomatis oleh background worker dengan terminasi sepihak koneksi WebSocket saat durasi terlewati.
 - **3.3.5 Resume Medis & Resep Elektronik (e-Prescription):**
   - Dokter mengunggah ringkasan diagnosis, anjuran perawatan, dan resep digital setelah sesi selesai.
@@ -76,9 +78,10 @@ Sistem mengenali lima aktor utama:
   - Penguncian order ID via Redis mutex saat callback diproses.
   - Verifikasi ganda: pengecekan hash kriptografis SHA-512 dan kesesuaian nilai nominal (`gross_amount == total_amount`).
   - Pencatatan riwayat webhook pada tabel `payment_webhook_events` untuk menolak callback duplikat.
-- **3.5.3 Rekonsiliasi Otomatis & Kompensasi Pembayaran Terlambat (Auto-Refund Ledger):**
-  - Deteksi webhook sukses yang tiba setelah slot pesanan kedaluwarsa atau direbut pesanan lain.
-  - Mutasi status pesanan ke `REQUIRES_REFUND` dan pencatatan ledger kompensasi kredit otomatis.
+- **3.5.3 Konfirmasi Pesanan dan Refund:**
+  - Payment mencatat pelunasan dan entri `CREDIT` sebelum pesanan menerapkan event `payment.settled`. Selama jeda ini, antarmuka perlu menampilkan "Pembayaran diterima, pesanan sedang dikonfirmasi".
+  - Pesanan yang kedaluwarsa, dibatalkan, tidak cocok nominalnya, atau gagal dikonfirmasi karena slot bentrok masuk ke `REQUIRES_REFUND` jika settlement sudah diterapkan. Admin mencatat refund manual setelah status ini tersedia di `payment_orders`, termasuk untuk ambulans yang sudah dibayar dan memenuhi syarat. Endpoint mencatat refund di sistem; pengembalian dana ke pasien perlu ditangani melalui proses operasional di luar endpoint.
+  - Tagihan Snap berlaku 15 menit untuk booking dan konsultasi, serta 24 jam untuk ambulans. Percobaan penagihan ambulans diulang jika tagihan awal gagal diterbitkan, tetapi tagihan yang sudah terbit tidak diterbitkan ulang otomatis setelah 24 jam.
 
 #### 3.6 Modul Administrasi Platform & Audit Operasional (Admin Console)
 - **3.6.1 Manajemen Master Data Layanan & Armada:**
@@ -89,6 +92,10 @@ Sistem mengenali lima aktor utama:
 - **3.6.3 Dashboard Pemantauan Metrik Operasional:**
   - Pemantauan volume transaksi aktif, durasi respons dispatch armada, dan tingkat utilisasi paramedis.
 
+#### 3.7 Notifikasi Pesanan
+- Jika SMTP dikonfigurasi, pasien menerima email untuk pembayaran diterima, refund tercatat, dan perubahan status tertentu pada booking, konsultasi, dan ambulans.
+- Push belum tersedia bagi pengguna karena belum ada alur pendaftaran perangkat. Kode pengirim FCM sudah ada di backend.
+
 ### 4. Business Invariant Rules (Aturan Baku Sistem)
 
 
@@ -96,40 +103,38 @@ Sistem mengenali lima aktor utama:
 Tidak boleh ada dua reservasi aktif atau terkonfirmasi (`CONFIRMED`, `IN_TRANSIT`, `IN_SERVICE`) yang menempati penyedia layanan medis yang sama (`healthcare_provider_id`) dengan rentang waktu layanan (`booking_period`) yang saling beririsan (`&&`).
 
 #### Invariant INV-02: Strict Session Lifespan
-Durasi aktif sesi telekonsultasi tidak boleh melebihi 1.800 detik (30 menit) terhitung sejak event koneksi pertama dari salah satu pihak valid diverifikasi oleh backend worker.
+Durasi aktif sesi telekonsultasi tidak boleh melebihi 1.800 detik (30 menit) terhitung sejak `actual_started_at` dicatat. Hub mengaktifkan sesi setelah dokter dan pasien sama-sama hadir di ruang WebSocket; koneksi pertama saja tidak memulai hitungan.
 
 #### Invariant INV-03: Zero Floating Payment Mutex
-Satu transaksi pembayaran masuk dari Midtrans wajib merujuk secara unik ke satu pesanan aktif. Mutasi status pesanan dari `PENDING_PAYMENT` ke `CONFIRMED` hanya dapat dilakukan jika:
-`payload.gross_amount == database.total_amount`
-dan
-`SHA512(order_id + status_code + gross_amount + server_key) == payload.signature_key`.
+Satu transaksi Midtrans merujuk ke tepat satu pesanan. Payment memproses webhook secara idempoten per `order_id` dan memverifikasi tanda tangan serta nominal sebelum mencatat pelunasan. Pemilik pesanan memeriksa kembali nominal event `payment.settled` terhadap total pesanan dan menerapkan statusnya di transaksi terpisah. Tanda terima pembayaran tidak menjamin pesanan sudah terkonfirmasi.
 
 #### Invariant INV-04: Single-Dispatched Fleet
 Satu unit ambulans aktif hanya boleh memiliki status operasional `ASSIGNED` atau `DISPATCHED` pada satu order aktif pada waktu yang sama. Armada tidak dapat ditugaskan jika `is_active = FALSE` atau status operasional bukan `AVAILABLE`.
 
 #### Invariant INV-05: Late-Payment Compensation Ledger
-Jika webhook settlement masuk untuk pesanan yang telah kedaluwarsa (`EXPIRED`) atau slotnya telah dibatalkan (`CANCELLED`), sistem dilarang mengaktifkan pesanan tersebut. Sistem wajib memutasi status pesanan ke `REQUIRES_REFUND` dan mencatat entri kredit pada tabel mutasi ledger kompensasi.
+Settlement untuk pesanan yang kedaluwarsa (`EXPIRED`) atau dibatalkan (`CANCELLED`) tidak mengaktifkan kembali pesanan. Pesanan masuk ke `REQUIRES_REFUND`, termasuk jika konfirmasi booking gagal karena slot bertabrakan. `financial_ledger_entries` hanya mencatat jenis mutasi `CREDIT` saat pelunasan dan `DEBIT` saat refund dicatat. Alasan penolakan konfirmasi, seperti `LATE_SETTLEMENT_OVERLAP_REFUND`, disimpan di `refund_reason` milik pesanan dan disalin ke `payment_orders.refund_reason`, bukan ke tabel `payments` atau sebagai kode kredit baru.
 
 ### 5. Definisi State Machine Siklus Hidup Entitas
 
 #### 5.1 Siklus Hidup Booking Paramedis
 - State awal: `CREATED`
 - Transisi 1: `CREATED` -> `PENDING_PAYMENT` (Soft lock 900 detik dialokasikan di Redis)
-- Transisi 2: `PENDING_PAYMENT` -> `CONFIRMED` (Pembayaran diverifikasi sebelum soft lock expire, hard constraint database aktif)
-- Transisi 3: `PENDING_PAYMENT` -> `EXPIRED` (TTL Redis habis, pembayaran belum selesai)
+- Transisi 2: `PENDING_PAYMENT` -> `CONFIRMED` (Booking menerapkan `payment.settled`; exclusion constraint memeriksa benturan slot)
+- Transisi 3: `PENDING_PAYMENT` -> `EXPIRED` (Saat `payment.closed` dengan alasan `EXPIRED` diterapkan, atau saat worker menemukan pesanan masih tertunda lebih dari 17 menit sejak `created_at`).
 - Transisi 4: `CONFIRMED` -> `IN_TRANSIT` (Mitra bergerak ke lokasi pasien)
 - Transisi 5: `IN_TRANSIT` -> `IN_SERVICE` (Tindakan medis dimulai)
 - Transisi 6: `IN_SERVICE` -> `COMPLETED` (Tindakan medis selesai)
-- Transisi 7: `PENDING_PAYMENT` -> `REQUIRES_REFUND` (Pembayaran diterima terlambat, slot diambil pihak lain)
-- Transisi 8: `REQUIRES_REFUND` -> `REFUNDED` (Audit finansial menyelesaikan pembayaran balik)
-- Transisi 9: `CONFIRMED` -> `CANCELLED` (Pembatalan manual sesuai kebijakan pembatalan)
+- Transisi 7: `PENDING_PAYMENT`, `EXPIRED`, atau `CANCELLED` -> `REQUIRES_REFUND` (Settlement diterima tetapi pesanan tidak dapat dikonfirmasi)
+- Transisi 8: `REQUIRES_REFUND` -> `REFUNDED` (Booking menerapkan `payment.refunded`)
+- Transisi 9: `CONFIRMED` -> `REQUIRES_REFUND` (Pembatalan manual pesanan yang sudah dibayar)
 
 #### 5.2 Siklus Hidup Telekonsultasi
 - State awal: `PENDING_PAYMENT`
-- Transisi 1: `PENDING_PAYMENT` -> `PAID_WAITING_DOCTOR` (Pembayaran terkonfirmasi)
-- Transisi 2: `PAID_WAITING_DOCTOR` -> `ACTIVE` (Koneksi WebSocket terjalin, timer 30 menit dimulai)
+- Transisi 1: `PENDING_PAYMENT` -> `PAID_WAITING_DOCTOR` (Konsultasi menerapkan `payment.settled`)
+- Transisi 2: `PAID_WAITING_DOCTOR` -> `ACTIVE` (Dokter dan pasien hadir di ruang WebSocket yang sama pada hub; pencatatan `actual_started_at` memulai hitungan 30 menit).
 - Transisi 3: `ACTIVE` -> `CONSULTATION_ENDED` (Batas waktu 30 menit tercapai atau inisiasi selesai oleh dokter)
 - Transisi 4: `CONSULTATION_ENDED` -> `SUMMARY_FILED` (Dokter mengisi resume medis / e-preskripsi)
+- Pesanan yang tidak dapat dikonfirmasi setelah settlement masuk ke `REQUIRES_REFUND`, lalu ke `REFUNDED` setelah `payment.refunded` diterapkan.
 
 #### 5.3 Siklus Hidup Dispatch Ambulans
 - State awal: `SEARCHING_FLEET` (Validasi geospasial bounding box lolos)
@@ -139,3 +144,6 @@ Jika webhook settlement masuk untuk pesanan yang telah kedaluwarsa (`EXPIRED`) a
 - Transisi 4: `ON_SCENE` -> `EN_ROUTE_HOSPITAL` (Pasien dalam ambulans menuju RS tujuan)
 - Transisi 5: `EN_ROUTE_HOSPITAL` -> `ARRIVED_HOSPITAL` (Pasien diserahkan ke IGD, armada beralih ke `AVAILABLE`)
 - Transisi 6: `SEARCHING_FLEET` -> `NO_FLEET_AVAILABLE` (Radius pencarian habis tanpa armada bebas)
+- Transisi 7: `ARRIVED_HOSPITAL` -> `COMPLETED` (Ambulans menerapkan `payment.settled`)
+- Pada `FLEET_ASSIGNED`, `EN_ROUTE_PICKUP`, `ON_SCENE`, atau `EN_ROUTE_HOSPITAL`, konsumen menolak penerapan settlement tanpa mengubah status pesanan. Event dapat dicoba ulang setelah statusnya memungkinkan.
+- Setelah melewati pemeriksaan status tersebut, settlement dengan nominal yang tidak cocok atau untuk pesanan yang tidak layak dibayar (misalnya `CANCELLED`) mengubah pesanan ke `REQUIRES_REFUND`. Pesanan menjadi `REFUNDED` setelah `payment.refunded` diterapkan.
