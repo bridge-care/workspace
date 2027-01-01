@@ -8,8 +8,23 @@ Dokumen ini mendokumentasikan anomali sistem, batasan operasional, dan mitigasi 
 
 ## ISSUE-002: Penanganan Webhook Kedaluwarsa (Late Settlement)
 - **Deskripsi:** Callback pembayaran dari payment gateway dapat diterima setelah masa soft-lock Redis habis (900 detik) dan slot layanan telah dipesan oleh pengguna lain.
-- **Status Resolusi:** Teratasi. Transaksi basis data mendeteksi benturan via exclusion constraint, memutasi status pesanan ke `REQUIRES_REFUND`, dan mencatat kredit ke `financial_ledger_entries` dengan foreign key `payment_id` yang fleksibel (`NULLABLE`).
+- **Status Resolusi:** Payment mencatat satu entri `CREDIT` saat pelunasan. Jika exclusion constraint menolak konfirmasi, booking mencatat `REQUIRES_REFUND` dan mengirim `order_changed`. Admin dapat mencatat refund setelah perubahan tersebut masuk ke `payment_orders`.
 
 ## ISSUE-003: Diskoneksi Keras Sesi Telekonsultasi
 - **Deskripsi:** Batas 30 menit ditegakkan secara sepihak oleh worker latar belakang dengan mengirim WebSocket CloseFrame (1000). Ada potensi payload teks terakhir atau resume dokter terputus di tengah transmisi.
 - **Status Resolusi:** Teratasi. Ditetapkan batas waktu toleransi 15 detik bagi dokter untuk menyimpan ringkasan medis melalui REST API `POST /api/v1/consultations/{id}/summary` setelah koneksi WebSocket tertutup.
+
+## ISSUE-004: Push Belum Tersedia bagi Pengguna
+- Pengirim FCM sudah ada, tetapi belum ada alur pendaftaran perangkat untuk mengisi `device_tokens` dari aplikasi. Gunakan notifikasi email jika SMTP sudah dikonfigurasi.
+
+## ISSUE-005: Tagihan Ambulans Kedaluwarsa
+- Tagihan Snap berlaku 24 jam. Percobaan ulang tagihan awal yang gagal berbeda dari penerbitan ulang tagihan kedaluwarsa. Sistem tidak menerbitkan tagihan baru setelah tagihan yang sudah terbit habis masa berlakunya. Operator perlu memeriksa status pembayaran dan menangani kasusnya secara manual.
+
+## ISSUE-006: Email Dapat Terkirim Dua Kali
+- Antrean menolak duplikasi untuk pesanan, kejadian, dan kanal yang sama. Email masih dapat terkirim dua kali jika SMTP menerima pesan tetapi proses berhenti sebelum hasil pengiriman tercatat, lalu antrean mencoba kembali.
+
+## ISSUE-007: Angka Dasbor Dapat Tertinggal
+- Reporting menghitung metrik dari proyeksi lokal. Perubahan pesanan, nakes, armada, atau saldo baru terlihat setelah event diterapkan. Untuk keputusan operasional yang tidak bisa menunggu, periksa data pada domain pemiliknya.
+
+## ISSUE-008: Refund Tidak Mengirim Dana ke Pasien
+- Aplikasi hanya mencatat refund. Kembalikan dana secara manual di luar aplikasi sebelum admin mencatat refund, karena pasien langsung melihat status bahwa dana sudah dikembalikan setelah pencatatan.

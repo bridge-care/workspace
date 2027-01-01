@@ -1,7 +1,7 @@
 # ADR-007: Pemisahan Lingkup CLI Cheatsheet dan Penjadwalan Repositori Infrastructure pada Blok 7
 
 **Tanggal:** 2026-10-14  
-**Status:** Diterima
+**Status:** Diterima untuk pemisahan panduan CLI. Penjadwalan infrastruktur digantikan oleh [ADR-011](adr-011-evolusi-ke-microservices.md).
 
 ## Konteks
 
@@ -14,12 +14,14 @@ Pengembang membutuhkan panduan perintah CLI yang jelas tanpa mencampuradukkan in
 
 ## Keputusan
 
-Membagi dokumentasi CLI menjadi tiga cakupan independen: `docs/CLI_CHEATSHEET.md` di root untuk orkestrasi Docker Compose dan kontainer lintas layanan, `backend/docs/CLI_CHEATSHEET.md` untuk operasional layanan Go, serta `frontend/docs/CLI_CHEATSHEET.md` untuk operasional antarmuka React. Inisiasi repositori `bridge-care/infrastructure` dijadwalkan pada Blok 7 setelah seluruh modul fungsional selesai diverifikasi.
+Membagi dokumentasi CLI menjadi tiga cakupan independen: `docs/CLI_CHEATSHEET.md` di root untuk orkestrasi Docker Compose dan kontainer lintas layanan, `backend/docs/CLI_CHEATSHEET.md` untuk operasional layanan Go, serta `frontend/docs/CLI_CHEATSHEET.md` untuk operasional antarmuka React.
+
+Riwayat: keputusan awal menjadwalkan repositori `bridge-care/infrastructure` di Blok 7 setelah modul fungsional selesai diverifikasi. ADR-011 mengganti jadwal tersebut dengan Docker Compose lalu Kubernetes lokal di repo workspace. Cloud dan repo `infrastructure` di luar cakupan evolusi ini.
 
 ## Konsekuensi
 
-Dokumentasi operasional tetap ringkas sesuai batas repositori dan pengembangan berfokus menuntaskan fitur inti aplikasi terlebih dahulu. Sebagai konsekuensi, penyediaan konfigurasi cloud produksi pada repositori `infrastructure` baru dimulai setelah tahap integrasi layanan selesai.
+Dokumentasi operasional tetap ringkas sesuai batas repositori dan pengembangan berfokus menuntaskan fitur inti aplikasi terlebih dahulu. Pada keputusan awal, pemisahan ini juga menunda penyediaan konfigurasi cloud produksi.
 
 ## Status Implementasi
 
-Ketiga berkas panduan CLI (`docs/CLI_CHEATSHEET.md`, `backend/docs/CLI_CHEATSHEET.md`, dan `frontend/docs/CLI_CHEATSHEET.md`) sudah tersedia di masing-masing repositori, sementara repositori `bridge-care/infrastructure` belum dibuat sesuai jadwal Blok 7.
+Ketiga berkas panduan CLI (`docs/CLI_CHEATSHEET.md`, `backend/docs/CLI_CHEATSHEET.md`, dan `frontend/docs/CLI_CHEATSHEET.md`) sudah tersedia di masing-masing repositori. Jadwal Blok 7 dipertahankan di atas sebagai riwayat.
