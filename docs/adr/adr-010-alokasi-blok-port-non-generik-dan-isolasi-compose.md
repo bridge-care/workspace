@@ -35,9 +35,12 @@ Blok `28480-28499` dicadangkan untuk Bridge Care. Port yang dipublikasikan ke ho
 | `28494` | Internal | Consultation HTTP |
 | `28495` | Internal | Booking HTTP |
 | `28496` | Internal | Identity HTTP dan JWKS |
-| `28497-28499` | Cadangan | Belum dialokasikan |
+| `28497` | Host | Pilihan pertama API Kubernetes kind; juga dipakai pemulihan Compose jika bebas |
+| `28498-28499` | Host | Cadangan kind bila port API Kubernetes atau Caddy yang dipilih lebih dulu sedang terpakai |
 
 Caddy mendengarkan HTTP pada port `80` di kontainer dan meneruskan rute secara selektif. Vite memakai Caddy sebagai target proxy dan port host Caddy untuk HMR. NATS memakai `4222` dan frontend memakai `5173` di dalam Compose; kedua port tersebut tidak dipublikasikan langsung.
+
+Kind memilih satu port loopback untuk Caddy (`28488`, lalu `28498` atau `28499`) dan satu untuk API Kubernetes (`28497`, lalu `28498` atau `28499`). NodePort Caddy `30488` hanya dipakai di dalam kontainer node kind. PostgreSQL, Redis, Jaeger, dan Mailpit kind tidak dipublikasikan ke host; gunakan port-forward sesuai kebutuhan.
 
 ## Konsekuensi
 

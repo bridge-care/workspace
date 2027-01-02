@@ -2,7 +2,7 @@
 
 **Tanggal:** 2027-01-01
 
-**Status:** Diterima. Susunan penuh 14 kontainer sudah diuji di Docker Compose. Kubernetes lokal belum dikerjakan.
+**Status:** Diterima. Susunan layanan sudah diuji di Docker Compose dan Kubernetes lokal dengan kind. Monolith belum dihapus.
 
 ## Konteks
 
@@ -43,4 +43,10 @@ Workspace sebelumnya menjalankan satu API backend dan satu worker. Modular monol
 
 Compose menjalankan tujuh layanan Go, PostgreSQL dengan database dan peran terpisah per layanan, NATS JetStream, serta Jaeger. `postgres_services_data` terpisah dari volume monolith `postgres_data`. Caddy meneruskan rute HTTP dan WebSocket menurut pemiliknya; JWKS dan gRPC tetap di jaringan internal. Identity menyajikan Swagger jika diaktifkan.
 
-Alur pembayaran booking, konsultasi, dan ambulans lulus dengan simulasi Midtrans. Pesan WebSocket, penerusan IP klien asli dan pembatasan laju per IP, isolasi peran PostgreSQL, pemulihan setelah payment, PostgreSQL, atau NATS berhenti, serta pemindahan data dengan republish juga lulus uji. Midtrans sandbox, FCM, SMTP asli, TURN, dan skrip PowerShell belum diuji.
+Manifes Kustomize untuk kind menjalankan tujuh layanan yang sama, Caddy, frontend produksi, PostgreSQL, Redis, NATS, Jaeger, dan Mailpit. Payment memiliki dua replika. Identity memiliki satu replika dengan PVC lampiran. Lihat [panduan kind](../CLI_CHEATSHEET.md#kubernetes-lokal-dengan-kind).
+
+Alur pembayaran booking, konsultasi, dan ambulans lulus dengan simulasi Midtrans di Compose. Pesan WebSocket, penerusan IP klien asli dan pembatasan laju per IP, isolasi peran PostgreSQL, pemulihan setelah payment, PostgreSQL, atau NATS berhenti, serta pemindahan data dengan republish juga lulus uji.
+
+Di kind, pembayaran booking, konsultasi, dan ambulans dengan simulasi Midtrans, chat WebSocket, isolasi database, serta NetworkPolicy lulus uji. Pod payment dihapus saat 24 webhook masuk. Pengujian mencakup pod pemimpin relay dan satu penghapusan paksa. Ada 7 respons `502`; semua pengiriman ulang berhasil dan setiap pembayaran menghasilkan tepat satu `CREDIT`. PostgreSQL, Redis, NATS, dan identity pulih dalam 7-17 detik dengan data utuh.
+
+Skrip PowerShell, Midtrans sandbox, FCM, SMTP asli, dan TURN belum diuji.
