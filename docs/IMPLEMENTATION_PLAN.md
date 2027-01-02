@@ -121,15 +121,14 @@ Status pengerjaan setiap blok kerja:
 | **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **SELESAI** | Broker real-time Redis Pub/Sub, tiket single-use Lua, aktivasi kehadiran ganda, SLA ruang tunggu 10m, batas 30m, WebRTC React 19 UI, dan e-prescription. |
 | **Blok 6** | Logistik Ambulans & Geospasial | **SELESAI** | Backend `main` menangani area layanan, alokasi atomik armada, telemetri, WebSocket, dan penagihan setelah tiba di rumah sakit. |
 | **Blok 7** | Infrastruktur Cloud, CI/CD & Kesiapan Produksi | **DI LUAR CAKUPAN** | Jadwal awal dipertahankan sebagai riwayat di ADR-007. [ADR-011](adr/adr-011-evolusi-ke-microservices.md) menetapkan pemasangan lokal di workspace. |
-| **Microservices** | Pemisahan proses backend dan pemasangan lokal | **DALAM PENGERJAAN** | Backend `main` masih modular monolith. Fondasi event, proyeksi identity, saga pembayaran, reporting, notifikasi, dan pemisahan FK lintas domain sudah masuk. |
+| **Microservices** | Pemisahan proses backend dan pemasangan lokal | **DALAM PENGERJAAN** | Tujuh layanan sudah diuji di Docker Compose dan kind. Monolith belum dihapus. |
 
 ---
 
 ### 3. Pemasangan Microservices
 
-1. Backend menyiapkan tujuh proses, migrasi per layanan, dan gRPC internal dari domain pesanan ke payment. Workspace belum menjalankan tujuh layanan terpisah.
-2. Pemasangan dimulai di Docker Compose. Siapkan pembagian rute Caddy, database, dan role per layanan, lalu periksa hasil penyalinan data dan alur transaksi.
-3. Jalankan susunan layanan yang sama di Kubernetes lokal dan periksa kembali alur lintas layanan.
-4. Monolith dipertahankan selama peralihan dan baru dihapus setelah Compose serta Kubernetes lokal bisa menjalankan susunan baru.
+1. Docker Compose dan kind menjalankan tujuh layanan terpisah. Caddy membagi rute publik, setiap layanan memiliki database dan peran sendiri, dan domain pesanan memakai gRPC internal untuk menghubungi payment.
+2. Uji kind lulus untuk pembayaran booking, konsultasi, dan ambulans dengan simulasi Midtrans, chat WebSocket, isolasi database, serta NetworkPolicy. Uji penghapusan pod payment dan pemulihan layanan dicatat di [ADR-011](adr/adr-011-evolusi-ke-microservices.md#status-implementasi).
+3. Skrip PowerShell, Midtrans sandbox, FCM, SMTP asli, dan TURN belum diuji. Monolith masih dipertahankan selama peralihan.
 
 

@@ -52,6 +52,40 @@ bun run dev
 
 NATS mendengarkan pada `nats:4222` di Compose. Port host `28484` hanya dicadangkan untuk konfigurasi lokal yang memang memerlukan relay dari host. `split-db` tidak memerlukan port tersebut karena snapshot masuk ke outbox, lalu relay dalam Compose mengirimkannya.
 
+## Kubernetes lokal dengan kind
+
+Siapkan Docker dengan kontainer Linux, Go 1.20 atau lebih baru, kubectl, dan [kind v0.33.0](https://kind.sigs.k8s.io/docs/user/quick-start/#installation). Skrip menemukan biner kind di `PATH` atau `$(go env GOPATH)/bin`. Dari root workspace:
+
+```bash
+go install sigs.k8s.io/kind@v0.33.0
+bash scripts/kind-up
+kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare get deployments,statefulsets,pods,pvc,networkpolicies
+kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare logs deployment/payment --all-pods=true
+curl http://127.0.0.1:28488/api/v1/health
+```
+
+Perintah PowerShell `pwsh -File scripts/kind-up.ps1` belum diuji. Skrip dapat dijalankan ulang untuk membangun image baru tanpa mengubah konteks kubectl aktif. Jangan jalankan Compose dan kind bersamaan jika RAM terbatas. Jika Compose memakai port `28488`, kind memakai port loopback lain. Gunakan alamat yang dicetak skrip untuk `curl` dan browser.
+
+- Skrip membaca `.env` atau berkas yang ditentukan `ENV_FILE`, dengan format satu `KEY=VALUE` per baris tanpa ekspansi shell. Isi rahasia yang sama seperti Compose. `APP_ENV=test` memakai simulasi pembayaran backend. Frontend produksi tidak menyediakan HMR atau simulator webhook Vite. `MIDTRANS_CLIENT_KEY` dan `MIDTRANS_SNAP_URL` menjadi bagian dari bundel publik frontend saat build.
+- PostgreSQL memakai data baru yang terpisah dari Compose. Kata sandi database tidak dirotasi saat skrip dijalankan ulang. Jika Firebase dipakai, `FIREBASE_CREDENTIALS_FILE` pada kind menunjuk berkas JSON di **host**, bukan path kontainer.
+- Di kind, Caddy melihat IP gateway Docker untuk semua permintaan dari host. Gunakan Compose untuk menguji pembatasan laju berdasarkan IP klien asli. Backend menerima header penerusan dari CIDR pod kind. NetworkPolicy membatasi lalu lintas masuk, termasuk akses JWKS dari layanan yang membutuhkan. Karena JWKS berbagi listener HTTP Identity, pembatasan jaringan tidak membedakan JWKS dari rute HTTP Identity lainnya. Kind memerlukan dukungan `nftables` dan `nfnetlink_queue` di kernel Docker.
+- Gunakan port-forward bila perlu memeriksa layanan internal. Jalankan pada terminal terpisah dan hentikan dengan `Ctrl+C`. Pilih port lain dalam blok Bridge Care jika Compose memakainya.
+
+```bash
+kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare port-forward svc/postgres 28482:5432
+kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare port-forward svc/redis 28483:6379
+kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare port-forward svc/mailpit 28485:1025 28486:8025
+kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare port-forward svc/jaeger 28487:16686
+```
+
+**Menghapus klaster akan menghapus seluruh data di dalamnya, termasuk database, Redis, data JetStream, dan lampiran di PVC kind.** Data Compose tidak ikut terhapus. Hentikan port-forward terlebih dahulu. Untuk menghapus hanya klaster `bridgecare`:
+
+```bash
+bash scripts/kind-down
+```
+
+Di PowerShell, jalankan `go run scripts/kind.go down` dari root workspace.
+
 ## Pemindahan data monolith
 
 ### Menyiapkan salinan sumber dari volume lama

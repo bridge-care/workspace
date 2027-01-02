@@ -30,7 +30,11 @@ Dokumen ini mendokumentasikan anomali sistem, batasan operasional, dan mitigasi 
 - Aplikasi hanya mencatat refund. Kembalikan dana secara manual di luar aplikasi sebelum admin mencatat refund, karena pasien langsung melihat status bahwa dana sudah dikembalikan setelah pencatatan.
 
 ## ISSUE-009: Batas Permintaan lewat Caddy
-- Compose menetapkan `TRUSTED_PROXIES` ke alamat tetap Caddy. Layanan HTTP di belakang Caddy mengabaikan `X-Forwarded-For` dari alamat lain. Penerusan IP klien asli dan pembatasan laju per IP sudah lulus uji pada susunan penuh.
+- Di kind, semua permintaan dari host terlihat berasal dari IP gateway Docker sehingga berbagi satu jatah pembatasan laju. Gunakan Compose untuk menguji pembatasan laju per IP karena IP klien asli terbaca di sana.
+- Compose menetapkan `TRUSTED_PROXIES` ke alamat tetap Caddy. Layanan HTTP di belakang Caddy mengabaikan `X-Forwarded-For` dari alamat lain.
 
 ## ISSUE-010: Pemindahan Database Bisa Berhenti di Tengah
 - Jika penyalinan data gagal pada satu database, database yang sudah berhasil tetap berisi data. Jangan nyalakan trafik sebelum semua pemeriksaan lolos. Gunakan tujuan kosong dari cadangan untuk mengulang salinan; untuk kegagalan republish, lanjutkan perintah yang gagal tanpa mengulang salinan.
+
+## ISSUE-011: Layanan Backend Mulai Ulang Saat Klaster Baru Menyala
+- Saat klaster kind pertama kali dinyalakan, pod backend dapat mulai ulang beberapa kali sampai PostgreSQL siap. Tunggu sampai pod backend siap sebelum menguji aplikasi.

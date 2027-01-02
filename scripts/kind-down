@@ -1,0 +1,4 @@
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+command -v go >/dev/null || { printf '%s\n' 'Go diperlukan untuk menjalankan skrip kind.' >&2; exit 1; }
+exec go run scripts/kind.go down

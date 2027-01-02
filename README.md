@@ -1,6 +1,6 @@
 # Bridge Care
 
-Bridge Care menyediakan telekonsultasi dokter, kunjungan perawat dan fisioterapis ke rumah, serta permintaan ambulans darurat. Repositori ini memuat Docker Compose dan Caddy untuk menjalankan sistem secara lokal.
+Bridge Care menyediakan telekonsultasi dokter, kunjungan perawat dan fisioterapis ke rumah, serta permintaan ambulans darurat. Repositori ini memuat Docker Compose, manifes Kubernetes lokal, dan Caddy untuk menjalankan sistem.
 
 ## Fitur utama
 
@@ -46,7 +46,21 @@ Siapkan Git, Docker Compose v2, dan OpenSSL untuk Bash, atau PowerShell 7 di Win
 
 `postgres_services_data` berisi ketujuh database. Compose tidak memakai, menghapus, atau memigrasikan volume `postgres_data` lama. Lihat [panduan pemindahan data](docs/CLI_CHEATSHEET.md#pemindahan-data-monolith) bila data lama perlu dipertahankan. Skrip seeder monolith tidak dijalankan pada susunan ini.
 
-## Alamat layanan
+## Kubernetes lokal dengan kind
+
+Siapkan Docker dengan kontainer Linux, kubectl, dan Go 1.20 atau lebih baru. Pasang [kind v0.33.0](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) atau jalankan:
+
+```bash
+go install sigs.k8s.io/kind@v0.33.0
+```
+
+Pakai `.env` yang sudah disiapkan di atas, lalu jalankan `bash scripts/kind-up` atau `pwsh -File scripts/kind-up.ps1` dari root workspace. Buka alamat yang dicetak dan periksa pod dengan `kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare get pods`. Gunakan `bash scripts/kind-down` atau `go run scripts/kind.go down` dari PowerShell untuk menghapus klaster, termasuk data di PVC-nya. Data Compose tidak tersentuh.
+
+Uji lokal di kind mencakup pembayaran booking, konsultasi, dan ambulans dengan simulasi Midtrans, chat WebSocket, isolasi database, serta NetworkPolicy. Skrip PowerShell, Midtrans sandbox, FCM, SMTP asli, dan TURN belum diuji. Monolith masih dipertahankan.
+
+Lihat [perintah kind](docs/CLI_CHEATSHEET.md#kubernetes-lokal-dengan-kind) untuk log, port-forward, konfigurasi `.env`, dan batas jaringan lokal.
+
+## Alamat layanan Docker Compose
 
 | Layanan | Alamat | Variabel |
 | :--- | :--- | :--- |

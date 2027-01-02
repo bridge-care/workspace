@@ -1,0 +1,300 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-ingress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: caddy-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - caddy
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.244.0.0/16
+      ports:
+        - protocol: TCP
+          port: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: proxy-http
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - identity
+          - booking
+          - consultation
+          - ambulance
+          - payment
+          - reporting
+          - frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: caddy
+      ports:
+        - protocol: TCP
+          port: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: identity-jwks
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - identity
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: booking
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: consultation
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ambulance
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: payment
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reporting
+      ports:
+        - protocol: TCP
+          port: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payment-grpc
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - payment
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: booking
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: consultation
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ambulance
+      ports:
+        - protocol: TCP
+          port: grpc
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-clients
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: identity
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: booking
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: consultation
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ambulance
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: payment
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reporting
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: notification
+      ports:
+        - protocol: TCP
+          port: postgres
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-clients
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: identity
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: booking
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: consultation
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ambulance
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: payment
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reporting
+      ports:
+        - protocol: TCP
+          port: redis
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nats-clients
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - nats
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: identity
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: booking
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: consultation
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ambulance
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: payment
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reporting
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: notification
+      ports:
+        - protocol: TCP
+          port: nats
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jaeger-otlp
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - jaeger
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: identity
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: booking
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: consultation
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ambulance
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: payment
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reporting
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: notification
+      ports:
+        - protocol: TCP
+          port: otlp-http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailpit-smtp
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - mailpit
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: notification
+      ports:
+        - protocol: TCP
+          port: smtp
