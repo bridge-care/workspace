@@ -1,203 +1,186 @@
-# Panduan Perintah Baris Perintah (CLI Cheatsheet) Orchestrator Workspace
+# Perintah pengembangan Bridge Care
 
-Dokumen ini memuat kumpulan perintah operasional terpadu pada tingkat root workspace meta-repository Bridge Care.
+Jalankan perintah dari root workspace kecuali disebut lain. `backend/` dan `frontend/` adalah repositori terpisah.
 
----
+## Persiapan lokal
 
-## 1. Inisialisasi Lingkungan & Variabel Lingkungan
-
-### A. Duplikasi Berkas Konfigurasi Lingkungan
 ```bash
-cp .env.example .env
+bash scripts/generate-secrets
 ```
-`POSTGRES_PASSWORD` di `.env` wajib terisi sebelum layanan dinyalakan. Skrip pada bagian B mengisinya dengan nilai acak bila masih kosong, dan juga membuat `.env` bila belum ada.
 
-### B. Otomasi Inisialisasi Workspace Lokal
-Windows PowerShell:
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
-```
-Git Bash / Linux:
-```bash
-bash scripts/setup.sh
+pwsh -File scripts/generate-secrets.ps1
 ```
 
----
+Isi `POSTGRES_ADMIN_PASSWORD` dan `MIDTRANS_SERVER_KEY` di `.env`. Gunakan kunci Midtrans sandbox untuk pengembangan dengan gateway. Compose tetap meminta `MIDTRANS_SERVER_KEY` saat memakai `APP_ENV=test`; nilai contoh cukup untuk simulasi. `scripts/setup.sh` dan `scripts/setup.ps1` tetap bisa dipakai untuk membuat rahasia yang sama. Skrip tidak menarik image atau memulai kontainer.
 
-## 2. Manajemen Siklus Hidup Kontainer Docker Compose
+`APP_ENV` berlaku untuk semua layanan backend di Compose: `development` (bawaan), `test` (pembayaran simulasi), atau `production`.
 
-### A. Menjalankan Seluruh Layanan Kontainer
+## Docker Compose
+
+`MIDTRANS_CLIENT_KEY` adalah kunci publik untuk jendela pembayaran Snap; jika kosong, jendela itu tidak dimuat.
+
 ```bash
-docker compose up -d
-```
-
-### B. Menjalankan Layanan Basis Data, Cache, dan Email Uji Saja
-```bash
-docker compose up -d postgres redis mailpit
-```
-
-### Peta Alokasi Port Lokal (`127.0.0.1`)
-
-| Layanan | Port Internal Kontainer | Port Host | Variabel Lingkungan |
-| :--- | :--- | :--- | :--- |
-| Backend API dan WebSocket | `8080` | `28480` | `BACKEND_HOST_PORT` |
-| Frontend Vite Dev Server (Host) | `5173` | `28481` | `VITE_DEV_PORT` di `frontend/.env` |
-| PostgreSQL 16 + PostGIS | `5432` | `28482` | `POSTGRES_HOST_PORT` |
-| Redis 8 | `6379` | `28483` | `REDIS_HOST_PORT` |
-| Mailpit SMTP | `1025` | `28485` | `MAILPIT_SMTP_PORT` |
-| Mailpit Web UI | `8025` | `28486` | `MAILPIT_WEB_PORT` |
-| Caddy Reverse Proxy HTTP | `80` | `28488` | `CADDY_HTTP_PORT` |
-
-Port `28484`, `28487`, dan `28489` dicadangkan untuk kebutuhan tambahan.
-
-### C. Memeriksa Status Kontainer Aktif
-```bash
+docker compose config --quiet
+docker compose pull postgres redis nats jaeger mailpit caddy
+docker compose up -d --build --wait
 docker compose ps
-```
-
-### D. Memantau Log Runtime Kontainer Secara Real-Time
-```bash
-docker compose logs -f
-```
-Log spesifik layanan:
-```bash
-docker compose logs -f backend caddy postgres redis
-```
-
-### E. Menghentikan Seluruh Kontainer
-```bash
+docker compose logs -f identity payment caddy
 docker compose down
 ```
 
-### F. Menghentikan Layanan Aplikasi Tanpa Mematikan Basis Data
+`down` tanpa `-v` mempertahankan data. Compose memakai `postgres_services_data`; jangan menghapus volume `postgres_data` lama. Jangan menjalankan susunan ini dan monolith pada broker yang sama.
+
+Jika subnet proxy bentrok dengan jaringan Docker lain, LAN, atau VPN, ganti `PROXY_SUBNET` di `.env`. Pilih `PROXY_DYNAMIC_IP_RANGE` di dalam subnet baru dan setel `CADDY_PROXY_IP` ke alamat dalam subnet yang berada di luar rentang dinamis. Layanan mempercayai header IP klien hanya dari alamat Caddy itu.
+
+Untuk menjalankan frontend di host, siapkan Bun `1.4.0` atau lebih baru. Salin `frontend/.env.example` ke `frontend/.env` bila belum ada dan arahkan `VITE_PROXY_TARGET` ke `http://127.0.0.1:28488` saat Caddy berjalan. Port Vite host bawaan `28481`.
+
 ```bash
-docker compose stop backend backend-worker frontend caddy
+cd frontend
+bun install --frozen-lockfile
+bun run dev
 ```
 
-### G. Memulai Kembali Layanan Aplikasi yang Dihentikan
+| Alamat host | Layanan | Variabel |
+| :--- | :--- | :--- |
+| `127.0.0.1:28482` | PostgreSQL | `POSTGRES_HOST_PORT` |
+| `127.0.0.1:28483` | Redis | `REDIS_HOST_PORT` |
+| `127.0.0.1:28485` | Mailpit SMTP | `MAILPIT_SMTP_PORT` |
+| `127.0.0.1:28486` | Mailpit UI | `MAILPIT_WEB_PORT` |
+| `127.0.0.1:28487` | Jaeger UI | `JAEGER_UI_PORT` |
+| `127.0.0.1:28488` | Caddy HTTP, API, dan WebSocket | `CADDY_HTTP_PORT` |
+
+NATS mendengarkan pada `nats:4222` di Compose. Port host `28484` hanya dicadangkan untuk konfigurasi lokal yang memang memerlukan relay dari host. `split-db` tidak memerlukan port tersebut karena snapshot masuk ke outbox, lalu relay dalam Compose mengirimkannya.
+
+## Pemindahan data monolith
+
+### Menyiapkan salinan sumber dari volume lama
+
+Tutup trafik tulis dan hentikan semua proses yang menulis ke monolith, termasuk API, worker, dan pekerjaan berkala dari luar Compose. Biarkan relay lama mengirim sisa outbox, lalu hentikan relay dan PostgreSQL lama sebelum menyalin volume. Jangan nyalakan kembali penulis selama pemindahan. Tinjau `dead_events` karena isinya tidak disalin.
+
+Compose lama memakai volume `postgres_data` dan image `postgis/postgis:16-3.5-alpine`. Isi `LEGACY_VOLUME` dengan nama volume sebenarnya, misalnya `bridge-care_postgres_data` jika nama proyek Compose lama `bridge-care`. Isi `LEGACY_POSTGRES_USER` dan `LEGACY_POSTGRES_DB` sesuai klaster lama, serta `BACKUP_DIR` dengan path absolut direktori cadangan di luar Git yang hanya dapat diakses pengguna yang berwenang. Gunakan nama kontainer dan volume salinan yang belum dipakai. Hentikan prosedur jika ada perintah yang gagal.
+
 ```bash
-docker compose start backend backend-worker frontend caddy
+docker volume inspect "$LEGACY_VOLUME"
+docker volume create bridgecare_monolith_dump_data
+docker run --rm --network none --entrypoint sh \
+  --mount "type=volume,source=$LEGACY_VOLUME,target=/source,readonly,volume-nocopy" \
+  --mount type=volume,source=bridgecare_monolith_dump_data,target=/copy \
+  postgis/postgis:16-3.5-alpine -c 'cp -a /source/. /copy/'
+docker run -d --name bridgecare_monolith_dump --network none \
+  --mount type=volume,source=bridgecare_monolith_dump_data,target=/var/lib/postgresql/data \
+  postgis/postgis:16-3.5-alpine
 ```
 
-### H. Pembersihan Total Kontainer dan Volume Basis Data
+Setelah PostgreSQL pada kontainer `bridgecare_monolith_dump` siap, buat cadangan. Kontainer ini membuka salinan fisik, bukan volume lama. Volume lama tetap utuh dan tidak dihapus.
+
 ```bash
-docker compose down -v --remove-orphans
+umask 077
+docker exec bridgecare_monolith_dump pg_dump -Fc -U "$LEGACY_POSTGRES_USER" \
+  -d "$LEGACY_POSTGRES_DB" > "$BACKUP_DIR/monolith.dump"
+docker stop bridgecare_monolith_dump
 ```
 
----
+Ekspor `POSTGRES_PASSWORD` khusus untuk klaster pemulihan tanpa menuliskannya ke riwayat shell. Pulihkan cadangan ke klaster terpisah pada `127.0.0.1:28497`, bukan `28482` yang dipakai Compose tujuan. Gunakan port loopback lain bila `28497` sudah terpakai. Jalankan `createdb` dan `pg_restore` setelah PostgreSQL siap.
 
-## 3. Eksekusi Perintah Lintas Kontainer Backend
-
-### A. Kompilasi Ulang Image Kontainer
 ```bash
-docker compose build
+docker run -d --name bridgecare_monolith_copy -e POSTGRES_PASSWORD \
+  -p 127.0.0.1:28497:5432 \
+  --mount type=volume,source=bridgecare_monolith_copy_data,target=/var/lib/postgresql/data \
+  postgis/postgis:16-3.5-alpine
+docker exec bridgecare_monolith_copy createdb -U postgres -T template0 bridgecare_db
+docker exec -i bridgecare_monolith_copy pg_restore --exit-on-error --no-owner \
+  --no-privileges -U postgres -d bridgecare_db < "$BACKUP_DIR/monolith.dump"
 ```
 
-### B. Menjalankan Analisis Statis Kode Go
+Setel `MONOLITH_COPY_ADMIN_URL` untuk database `bridgecare_db` pada klaster pemulihan. Terapkan berkas `backend/migrations/*.up.sql` yang belum tercatat di `schema_migrations`, termasuk migrasi yang mengisi `identity_attachment_grants`. Jalankan dari root workspace. Periksa URL sebelum menjalankan perintah ini; jangan arahkan ke klaster lama atau tujuan.
+
 ```bash
-docker compose exec backend go vet ./...
+(
+  set -eu
+  export LC_ALL=C
+  : "${MONOLITH_COPY_ADMIN_URL:?isi URL admin salinan monolith}"
+  for migration in backend/migrations/*.up.sql; do
+    version=${migration##*/}
+    version=${version%.up.sql}
+    applied=$(psql -XAt "$MONOLITH_COPY_ADMIN_URL" -c \
+      "SELECT 1 FROM public.schema_migrations WHERE version = '$version';")
+    if [ "$applied" != 1 ]; then
+      psql -X -v ON_ERROR_STOP=1 "$MONOLITH_COPY_ADMIN_URL" --single-transaction \
+        -f "$migration" \
+        -c "INSERT INTO public.schema_migrations (version) VALUES ('$version');"
+    fi
+  done
+)
 ```
 
-### C. Menjalankan Perapian Kode Go
-```bash
-docker compose exec backend gofmt -s -w .
+Buka `psql` dengan `psql -X "$MONOLITH_COPY_ADMIN_URL"`, buat peran baca-saja pada salinan, dan isi kata sandinya saat diminta oleh `\password`. Jangan gunakan peran admin untuk `split-db`.
+
+```sql
+CREATE ROLE split_reader LOGIN;
+GRANT CONNECT ON DATABASE bridgecare_db TO split_reader;
+GRANT USAGE ON SCHEMA public TO split_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO split_reader;
+GRANT SELECT ON SEQUENCE public.outbox_seq_seq TO split_reader;
+\password split_reader
 ```
 
-### D. Menjalankan Rangkaian Pengujian Unit Backend
+Cadangkan lampiran. Pertahankan volume `uploads_data` atau salin jika proyek Compose berubah. Pertahankan nama berkas dan pastikan pengguna `app` pada layanan identity dapat membacanya.
+
+### Mengisi database layanan
+
+1. Siapkan NATS tujuan yang terpisah dan kosong.
+2. Mulai layanan berikut pada tujuan kosong agar binary masing-masing menerapkan migrasi. Jangan mulai Caddy atau izinkan trafik tulis. Hentikan ketujuh layanan setelah sehat; biarkan dependensi berjalan.
+
+   ```bash
+   docker compose up -d --build --wait postgres redis nats jaeger mailpit identity booking consultation ambulance payment notification reporting
+   docker compose stop identity booking consultation ambulance payment notification reporting
+   ```
+
+   PostgreSQL menginisialisasi database dan peran saat volume baru dibuat. Bila perlu mengulang inisialisasi di klaster Compose yang sama, gunakan `bash scripts/init-databases` atau `pwsh -File scripts/init-databases.ps1`. Perintah ini tidak merotasi password.
+
+3. Siapkan Go sesuai `backend/go.mod` dan klien `psql`. Ekspor `SPLIT_SOURCE_DATABASE_URL` untuk salinan monolith dan ketujuh URL tujuan: `SPLIT_IDENTITY_DATABASE_URL`, `SPLIT_BOOKING_DATABASE_URL`, `SPLIT_CONSULTATION_DATABASE_URL`, `SPLIT_AMBULANCE_DATABASE_URL`, `SPLIT_PAYMENT_DATABASE_URL`, `SPLIT_NOTIFICATION_DATABASE_URL`, dan `SPLIT_REPORTING_DATABASE_URL`. Pakai peran baca-saja untuk sumber dan pemilik database masing-masing untuk tujuan. Nama database tujuan sama dengan nama layanannya. Contoh bentuk URL:
+
+   ```text
+   SPLIT_SOURCE_DATABASE_URL=postgres://split_reader:GANTI_PASSWORD_SUMBER@127.0.0.1:28497/bridgecare_db?sslmode=disable
+   SPLIT_IDENTITY_DATABASE_URL=postgres://identity:GANTI_PASSWORD_IDENTITY@127.0.0.1:28482/identity?sslmode=disable
+   ```
+
+   Jangan menaruh URL berisi kata sandi asli di Git atau riwayat shell. Pastikan tidak ada proses yang menulis ke salinan sumber selama impor.
+4. Jalankan `bash scripts/split-db` atau `pwsh -File scripts/split-db.ps1`. Skrip menolak tujuan berisi data, mempertahankan ID dan waktu, mencocokkan jumlah baris dan total ledger finansial, lalu melanjutkan sequence outbox. Setelah impor, skrip memeriksa ulang jumlah baris, total ledger, dan batas sequence outbox pada sumber. Perubahan isi baris yang tidak mengubah ketiganya tidak terdeteksi.
+
+   Salinan lintas layanan dibangun ulang lewat snapshot; `inbox`, `outbox`, `dead_events`, dan `schema_migrations` sumber tidak disalin. Data ekspor berada di direktori sementara milik pengguna dan dihapus saat program selesai; gunakan direktori sementara pada penyimpanan yang dibatasi aksesnya. Bila program dimatikan paksa, periksa direktori `bridgecare-split-*` yang tertinggal.
+5. Jika terjadi kegagalan, transaksi database yang sedang diimpor dibatalkan. Database yang sudah dilaporkan selesai tetap berisi data. Jangan menjalankan ulang terhadap tujuan yang sama sebelum memeriksa hasil dan menyiapkan tujuan kosong dari cadangan. Jika kegagalan terjadi saat `ledger-opening-balance` atau `republish`, lanjutkan dari perintah backend yang gagal sesuai pesannya; jangan menyalin data kedua kali.
+6. Jalankan kembali ketujuh layanan tanpa membuka trafik. Tunggu relay mengirim snapshot identity, pesanan, armada, dan ledger. Periksa proyeksi tujuan, outbox yang belum terkirim, dan antrean notifikasi sebelum membuka trafik.
+
+Gunakan versi `payment` yang menandai settlement yang diumumkan ulang dengan `reannounced=true` dan versi `notification` yang mengabaikan event bertanda itu. Saat uji pemindahan, gunakan Mailpit tanpa kredensial push dan pastikan tidak ada email historis atau delivery baru akibat pemindahan. Mulai frontend dan Caddy setelah pemeriksaan rute dan data selesai.
+
+## Perintah repositori aplikasi
+
+Backend dari `backend/`:
+
 ```bash
-docker compose exec backend go test -v ./...
+go vet ./...
+go test ./...
+go run ./cmd/seed
 ```
 
-### E. Menjalankan Inisiasi Data Awal (Seeder)
+`cmd/seed` hanya untuk database pengembangan monolith. Jangan mengarahkannya ke salah satu database layanan.
+
+Frontend dari `frontend/`:
+
 ```bash
-docker compose exec backend go run cmd/seed/main.go
+bun run lint
+bun run format:check
+bun run test
+bun run test:coverage
+bun run build
 ```
 
----
+## Docker di WSL2
 
-## 4. Operasional Repositori Frontend dari Root Workspace
-
-### A. Menjalankan Dev Server Lokal
-```bash
-npm --prefix frontend run dev
-```
-
-### B. Menjalankan Analisis Linter ESLint
-```bash
-npm --prefix frontend run lint
-```
-
-### C. Memeriksa Pemformatan Kode Prettier
-```bash
-npm --prefix frontend run format:check
-```
-
-### D. Menjalankan Pemformatan Kode Prettier
-```bash
-npm --prefix frontend run format
-```
-
-### E. Menjalankan Pengujian Unit Vitest
-```bash
-npm --prefix frontend run test
-```
-
-### F. Menjalankan Pengujian Disertai Cakupan Kode
-```bash
-npm --prefix frontend run test:coverage
-```
-
-### G. Melakukan Kompilasi Produksi Frontend
-```bash
-npm --prefix frontend run build
-```
-
----
-
-## 5. Mode Alur Kerja Hybrid (Hemat Memori Pengembangan Lokal)
-
-### A. Menjalankan Dependensi Infrastruktur di Kontainer
-```bash
-docker compose up -d postgres redis mailpit
-```
-
-### B. Menjalankan Server REST API di Terminal Host Lokal
-```bash
-cd backend && go run cmd/api/main.go
-```
-
-### C. Menjalankan Frontend Web SPA di Terminal Host Lokal
-```bash
-cd frontend && npm run dev
-```
-
-### D. Menjalankan Background Worker di Terminal Host Lokal (On-Demand)
-```bash
-cd backend && go run cmd/worker/main.go
-```
-
----
-
-## 6. Pemeliharaan dan Troubleshooting Engine Docker Headless WSL2
-
-### A. Memeriksa Status Layanan Docker Daemon di WSL2
 ```bash
 wsl -u root -e systemctl status docker
 ```
 
-### B. Menyalakan Ulang Layanan Docker Daemon di WSL2
-```bash
-wsl -u root -e systemctl restart docker
-```
-
-### C. Mengosongkan Cache Lookup Perintah pada Git Bash
-```bash
-hash -r
-```
-
-### D. Merestart Virtual Machine WSL2 dan Alokasi Memori
-PowerShell:
-```powershell
-wsl --shutdown
-```
-
+Jika daemon perlu dimulai ulang, pastikan kontainer lain tidak sedang melayani pekerjaan aktif. `wsl --shutdown` menghentikan semua distribusi WSL.

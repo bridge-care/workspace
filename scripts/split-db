@@ -1,0 +1,7 @@
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+if ! command -v psql >/dev/null 2>&1; then
+    printf '%s\n' 'Instal klien psql sebelum menjalankan split-db.' >&2
+    exit 1
+fi
+exec go run -p 2 ./scripts/split-db.go

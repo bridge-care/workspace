@@ -1,0 +1,3 @@
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+docker compose exec -T postgres psql -X -q -U bridgecare_admin -d postgres -f /docker-entrypoint-initdb.d/20-bridgecare.sql

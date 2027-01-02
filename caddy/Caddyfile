@@ -1,31 +1,70 @@
 :80 {
-    encode gzip zstd
+	encode gzip zstd
 
-    header {
-        ?X-Content-Type-Options "nosniff"
-        ?X-Frame-Options "DENY"
-        ?Referrer-Policy "strict-origin-when-cross-origin"
-        ?Permissions-Policy "camera=(self), microphone=(self), geolocation=(self)"
-        ?Content-Security-Policy "default-src 'self'; script-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.tile.openstreetmap.org; connect-src 'self' ws: wss: https://app.sandbox.midtrans.com https://app.midtrans.com; frame-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com; frame-ancestors 'none'"
-    }
+	header {
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Permissions-Policy "camera=(self), microphone=(self), geolocation=(self)"
+		?Content-Security-Policy "default-src 'self'; script-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.tile.openstreetmap.org; connect-src 'self' ws: wss: https://app.sandbox.midtrans.com https://app.midtrans.com; frame-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com; frame-ancestors 'none'"
+	}
 
-    handle /api/* {
-        reverse_proxy backend:8080
-    }
+	@identity path_regexp ^/api/v1/(health|auth/(register/(patient|provider)|login|refresh|logout|me|profile)|uploads/[^/]+|admin/providers(/[^/]+/verify)?)/?$
+	@swagger path /swagger /swagger/*
+	@booking path_regexp ^/api/v1/(services|providers(/[^/]+/slots)?|bookings(/[^/]+(/(status|summary))?)?|admin/services(/[^/]+)?)/?$
+	@consultation path_regexp ^/api/v1/(doctors/[^/]+/schedules|consultations(/[^/]+(/(ice-servers|messages|end|summary|ws-ticket))?)?)/?$
+	@ambulance path_regexp ^/api/v1/(ambulance/(requests(/[^/]+(/status)?)?|fleets|driver/location|ws-ticket)|admin/fleets(/[^/]+)?)/?$
+	@payment path_regexp ^/api/v1/(payments(/[^/]+|/webhooks/midtrans)?|admin/(ledger-entries|refunds))/?$
+	@reporting path_regexp ^/api/v1/admin/(metrics|audit-logs)/?$
+	@wsConsultation path /ws/consultation /ws/consultation/ /ws/consultations /ws/consultations/
+	@wsAmbulance path /ws/ambulance /ws/ambulance/
+	@unmatched path /api* /ws* /swagger* /.well-known/jwks.json /.well-known/jwks.json/
 
-    handle /ws/* {
-        reverse_proxy backend:8080
-    }
+	route {
+		request_header -Forwarded
+		request_header -X-Real-IP
+		request_header -True-Client-IP
 
-    handle /swagger {
-        reverse_proxy backend:8080
-    }
-
-    handle /swagger/* {
-        reverse_proxy backend:8080
-    }
-
-    handle {
-        reverse_proxy frontend:5173
-    }
+		handle @identity {
+			uri strip_suffix /
+			reverse_proxy identity:28496
+		}
+		handle @swagger {
+			reverse_proxy identity:28496
+		}
+		handle @booking {
+			uri strip_suffix /
+			reverse_proxy booking:28495
+		}
+		handle @consultation {
+			uri strip_suffix /
+			reverse_proxy consultation:28494
+		}
+		handle @ambulance {
+			uri strip_suffix /
+			reverse_proxy ambulance:28493
+		}
+		handle @payment {
+			uri strip_suffix /
+			reverse_proxy payment:28491
+		}
+		handle @reporting {
+			uri strip_suffix /
+			reverse_proxy reporting:28490
+		}
+		handle @wsConsultation {
+			rewrite * /ws/consultations
+			reverse_proxy consultation:28494
+		}
+		handle @wsAmbulance {
+			uri strip_suffix /
+			reverse_proxy ambulance:28493
+		}
+		handle @unmatched {
+			respond 404
+		}
+		handle {
+			reverse_proxy frontend:5173
+		}
+	}
 }
