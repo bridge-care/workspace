@@ -11,8 +11,8 @@ Dokumen ini mendokumentasikan anomali sistem, batasan operasional, dan mitigasi 
 - **Status Resolusi:** Payment mencatat satu entri `CREDIT` saat pelunasan. Jika exclusion constraint menolak konfirmasi, booking mencatat `REQUIRES_REFUND` dan mengirim `order_changed`. Admin dapat mencatat refund setelah perubahan tersebut masuk ke `payment_orders`.
 
 ## ISSUE-003: Diskoneksi Keras Sesi Telekonsultasi
-- **Deskripsi:** Batas 30 menit ditegakkan secara sepihak oleh worker latar belakang dengan mengirim WebSocket CloseFrame (1000). Ada potensi payload teks terakhir atau resume dokter terputus di tengah transmisi.
-- **Status Resolusi:** Teratasi. Ditetapkan batas waktu toleransi 15 detik bagi dokter untuk menyimpan ringkasan medis melalui REST API `POST /api/v1/consultations/{id}/summary` setelah koneksi WebSocket tertutup.
+- Penjadwal pada layanan consultation mengakhiri sesi setelah 30 menit. Layanan mengirim `SESSION_TERMINATED` sebelum menutup WebSocket dengan kode `1000`.
+- Dokter dapat menyimpan ringkasan melalui `POST /api/v1/consultations/{id}/summary` dalam 15 detik terakhir sesi aktif atau saat statusnya sudah `CONSULTATION_ENDED`.
 
 ## ISSUE-004: Push Belum Tersedia bagi Pengguna
 - Pengirim FCM sudah ada, tetapi belum ada alur pendaftaran perangkat untuk mengisi `device_tokens` dari aplikasi. Gunakan notifikasi email jika SMTP sudah dikonfigurasi.
@@ -28,3 +28,9 @@ Dokumen ini mendokumentasikan anomali sistem, batasan operasional, dan mitigasi 
 
 ## ISSUE-008: Refund Tidak Mengirim Dana ke Pasien
 - Aplikasi hanya mencatat refund. Kembalikan dana secara manual di luar aplikasi sebelum admin mencatat refund, karena pasien langsung melihat status bahwa dana sudah dikembalikan setelah pencatatan.
+
+## ISSUE-009: Batas Permintaan lewat Caddy
+- Compose menetapkan `TRUSTED_PROXIES` ke alamat tetap Caddy. Layanan HTTP di belakang Caddy mengabaikan `X-Forwarded-For` dari alamat lain. Penerusan IP klien asli dan pembatasan laju per IP sudah lulus uji pada susunan penuh.
+
+## ISSUE-010: Pemindahan Database Bisa Berhenti di Tengah
+- Jika penyalinan data gagal pada satu database, database yang sudah berhasil tetap berisi data. Jangan nyalakan trafik sebelum semua pemeriksaan lolos. Gunakan tujuan kosong dari cadangan untuk mengulang salinan; untuk kegagalan republish, lanjutkan perintah yang gagal tanpa mengulang salinan.

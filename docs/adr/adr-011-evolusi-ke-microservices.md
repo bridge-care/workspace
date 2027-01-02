@@ -2,11 +2,11 @@
 
 **Tanggal:** 2027-01-01
 
-**Status:** Diterima. Pemasangan dimulai di Docker Compose, lalu Kubernetes lokal.
+**Status:** Diterima. Susunan penuh 14 kontainer sudah diuji di Docker Compose. Kubernetes lokal belum dikerjakan.
 
 ## Konteks
 
-Workspace masih menjalankan satu API backend dan satu worker. Backend `main` sudah memakai event, saga pembayaran, dan proyeksi lokal di dalam modular monolith. Pemisahan proses memberi ruang untuk mempelajari operasi layanan terdistribusi tanpa mengubah URL API publik. Rincian kepemilikan data dan kontrak event ditetapkan dalam [ADR-009 backend](https://github.com/bridge-care/backend/blob/main/docs/adr/adr-009-evolusi-ke-microservices.md).
+Workspace sebelumnya menjalankan satu API backend dan satu worker. Modular monolith sudah memakai event, saga pembayaran, dan proyeksi lokal sebelum proses dipisah. Pemisahan proses memberi ruang untuk mempelajari operasi layanan terdistribusi tanpa mengubah URL API publik. Rincian kepemilikan data dan kontrak event ditetapkan dalam [ADR-009 backend](https://github.com/bridge-care/backend/blob/main/docs/adr/adr-009-evolusi-ke-microservices.md).
 
 ## Alternatif
 
@@ -23,7 +23,7 @@ Workspace masih menjalankan satu API backend dan satu worker. Backend `main` sud
 
 | Layanan | Rute publik |
 | :--- | :--- |
-| identity | `/api/v1/auth/*`, `/api/v1/uploads/*`, `/api/v1/admin/providers` beserta turunannya, `/api/v1/health`, `/swagger` dan `/swagger/*`, `/.well-known/jwks.json` |
+| identity | `/api/v1/auth/*`, `/api/v1/uploads/*`, `/api/v1/admin/providers` beserta turunannya, `/api/v1/health`, `/swagger` dan `/swagger/*` |
 | booking | `/api/v1/services`, `/api/v1/providers` dan turunannya, `/api/v1/bookings` dan turunannya, `/api/v1/admin/services` dan turunannya |
 | consultation | `/api/v1/doctors/*`, `/api/v1/consultations` dan turunannya, `/ws/consultations` |
 | ambulance | `/api/v1/ambulance/*`, `/api/v1/admin/fleets` dan turunannya, `/ws/ambulance` |
@@ -41,4 +41,6 @@ Workspace masih menjalankan satu API backend dan satu worker. Backend `main` sud
 
 ## Status Implementasi
 
-Backend `main` sudah menjalankan saga, relay event, dan proyeksi di dalam monolith. Pembagian rute Caddy, database per layanan, proses terpisah, dan Kubernetes lokal adalah target pemasangan.
+Compose menjalankan tujuh layanan Go, PostgreSQL dengan database dan peran terpisah per layanan, NATS JetStream, serta Jaeger. `postgres_services_data` terpisah dari volume monolith `postgres_data`. Caddy meneruskan rute HTTP dan WebSocket menurut pemiliknya; JWKS dan gRPC tetap di jaringan internal. Identity menyajikan Swagger jika diaktifkan.
+
+Alur pembayaran booking, konsultasi, dan ambulans lulus dengan simulasi Midtrans. Pesan WebSocket, penerusan IP klien asli dan pembatasan laju per IP, isolasi peran PostgreSQL, pemulihan setelah payment, PostgreSQL, atau NATS berhenti, serta pemindahan data dengan republish juga lulus uji. Midtrans sandbox, FCM, SMTP asli, TURN, dan skrip PowerShell belum diuji.

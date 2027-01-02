@@ -1,156 +1,303 @@
-services:
-  caddy:
-    image: caddy:2.8-alpine
-    container_name: bridgecare_caddy
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${CADDY_HTTP_PORT:-28488}:80"
-    volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - backend
-      - frontend
+x-runtime: &runtime
+  restart: unless-stopped
+  stop_grace_period: 30s
+  mem_limit: 256m
 
+x-service: &service
+  <<: *runtime
+  user: app
+  healthcheck:
+    test: [CMD-SHELL, 'wget -q -O /dev/null "http://127.0.0.1:$${HTTP_PORT}/api/v1/health"']
+    interval: 10s
+    timeout: 3s
+    retries: 5
+    start_period: 20s
+
+x-build: &build
+  context: ./backend
+  target: service
+
+x-core-env: &core-env
+  APP_ENV: ${APP_ENV:-development}
+  NATS_URL: nats://nats:4222
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+
+x-proxy-env: &proxy-env
+  <<: *core-env
+  TRUSTED_PROXIES: ${CADDY_PROXY_IP:-172.29.28.2}
+
+x-service-networks: &service-networks [proxy, default]
+
+x-auth-env: &auth-env
+  <<: *proxy-env
+  REDIS_URL: redis://redis:6379/0
+  IDENTITY_JWKS_URL: http://identity:28496/.well-known/jwks.json
+
+x-cors-origins: &cors-origins http://127.0.0.1:${CADDY_HTTP_PORT:-28488},http://localhost:${CADDY_HTTP_PORT:-28488},http://127.0.0.1:28481,http://localhost:28481
+
+x-orders-env: &orders-env
+  <<: *auth-env
+  PAYMENT_GRPC_ADDR: payment:28492
+  CORS_ALLOWED_ORIGINS: *cors-origins
+
+x-core-deps: &core-deps
+  postgres: {condition: service_healthy}
+  nats: {condition: service_healthy}
+
+x-auth-deps: &auth-deps
+  <<: *core-deps
+  redis: {condition: service_healthy}
+  identity: {condition: service_healthy}
+
+x-orders-deps: &orders-deps
+  <<: *auth-deps
+  payment: {condition: service_healthy}
+
+services:
   postgres:
+    <<: *runtime
     image: postgis/postgis:16-3.5-alpine
-    container_name: bridgecare_postgres
-    restart: unless-stopped
+    mem_limit: 512m
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?isi POSTGRES_USER di .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
-      POSTGRES_DB: ${POSTGRES_DB:?isi POSTGRES_DB di .env}
+      POSTGRES_USER: bridgecare_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?isi POSTGRES_ADMIN_PASSWORD di .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?isi IDENTITY_DB_PASSWORD di .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?isi BOOKING_DB_PASSWORD di .env}
+      CONSULTATION_DB_PASSWORD: ${CONSULTATION_DB_PASSWORD:?isi CONSULTATION_DB_PASSWORD di .env}
+      AMBULANCE_DB_PASSWORD: ${AMBULANCE_DB_PASSWORD:?isi AMBULANCE_DB_PASSWORD di .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?isi PAYMENT_DB_PASSWORD di .env}
+      REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:?isi REPORTING_DB_PASSWORD di .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?isi NOTIFICATION_DB_PASSWORD di .env}
     ports:
-      - "127.0.0.1:${POSTGRES_HOST_PORT:-28482}:5432"
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-28482}:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_services_data:/var/lib/postgresql/data
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/20-bridgecare.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
   redis:
+    <<: *runtime
     image: redis:8.10-alpine
-    container_name: bridgecare_redis
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 128mb]
     ports:
-      - "127.0.0.1:${REDIS_HOST_PORT:-28483}:6379"
+      - '127.0.0.1:${REDIS_HOST_PORT:-28483}:6379'
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
       retries: 5
-      start_period: 5s
+
+  nats:
+    <<: *runtime
+    image: nats:2.15.4-alpine
+    command: [--jetstream, --store_dir, /data, --http_port, '8222', --name, bridgecare]
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8222/healthz?js-enabled-only=true']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  jaeger:
+    <<: *runtime
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - '127.0.0.1:${JAEGER_UI_PORT:-28487}:16686'
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:13133/status']
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   mailpit:
+    <<: *runtime
     image: axllent/mailpit:v1.33.0
-    container_name: bridgecare_mailpit
-    restart: unless-stopped
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: "1"
-      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
     ports:
-      - "127.0.0.1:${MAILPIT_SMTP_PORT:-28485}:1025"
-      - "127.0.0.1:${MAILPIT_WEB_PORT:-28486}:8025"
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-28485}:1025'
+      - '127.0.0.1:${MAILPIT_WEB_PORT:-28486}:8025'
     healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
-      interval: 10s
-      timeout: 5s
+      test: [CMD, /mailpit, readyz]
+      interval: 5s
+      timeout: 3s
       retries: 5
-      start_period: 5s
 
-  backend:
+  identity:
+    <<: *service
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-      target: dev
-    container_name: bridgecare_backend
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${BACKEND_HOST_PORT:-28480}:8080"
-    env_file:
-      - ./backend/.env
+      <<: *build
+      args: {SERVICE: identity, SERVICE_HTTP_PORT: '28496'}
     environment:
-      APP_ENV: development
-      GOFLAGS: -buildvcs=false
-      HTTP_HOST: 0.0.0.0
-      HTTP_PORT: 8080
-      PORT: 8080
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      <<: *proxy-env
+      DATABASE_URL: postgres://identity:${IDENTITY_DB_PASSWORD}@postgres:5432/identity?sslmode=disable
       REDIS_URL: redis://redis:6379/0
-      REDIS_ADDR: redis:6379
-      CORS_ALLOWED_ORIGINS: http://127.0.0.1:28481,http://localhost:28481,http://127.0.0.1:${CADDY_HTTP_PORT:-28488},http://localhost:${CADDY_HTTP_PORT:-28488}
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?isi JWT_SIGNING_KEY di .env}
+      JWT_EXPIRY_MINUTES: ${JWT_EXPIRY_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRY_DAYS: ${REFRESH_TOKEN_EXPIRY_DAYS:-7}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
+      UPLOADS_DIR: /app/uploads
+      CORS_ALLOWED_ORIGINS: *cors-origins
+    networks: *service-networks
     volumes:
-      - ./backend:/app
-      - uploads_data:/var/data/uploads
+      - uploads_data:/app/uploads
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      mailpit:
-        condition: service_healthy
+      <<: *core-deps
+      redis: {condition: service_healthy}
 
-  backend-worker:
+  payment:
+    <<: *service
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-      target: dev
-    container_name: bridgecare_backend_worker
-    restart: unless-stopped
-    command: ["go", "run", "cmd/worker/main.go"]
-    env_file:
-      - ./backend/.env
+      <<: *build
+      args: {SERVICE: payment, SERVICE_HTTP_PORT: '28491'}
     environment:
-      APP_ENV: development
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
-      REDIS_URL: redis://redis:6379/0
-      REDIS_ADDR: redis:6379
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-    volumes:
-      - ./backend:/app
-      - uploads_data:/var/data/uploads
+      <<: *auth-env
+      DATABASE_URL: postgres://payment:${PAYMENT_DB_PASSWORD}@postgres:5432/payment?sslmode=disable
+      PAYMENT_BOOKING_TOKEN: ${PAYMENT_BOOKING_TOKEN:?isi PAYMENT_BOOKING_TOKEN di .env}
+      PAYMENT_CONSULTATION_TOKEN: ${PAYMENT_CONSULTATION_TOKEN:?isi PAYMENT_CONSULTATION_TOKEN di .env}
+      PAYMENT_AMBULANCE_TOKEN: ${PAYMENT_AMBULANCE_TOKEN:?isi PAYMENT_AMBULANCE_TOKEN di .env}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:?isi MIDTRANS_SERVER_KEY di .env}
+      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-false}
+    networks: *service-networks
+    depends_on: *auth-deps
+
+  booking:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: booking, SERVICE_HTTP_PORT: '28495'}
+    environment:
+      <<: *orders-env
+      DATABASE_URL: postgres://booking:${BOOKING_DB_PASSWORD}@postgres:5432/booking?sslmode=disable
+      PAYMENT_BOOKING_TOKEN: ${PAYMENT_BOOKING_TOKEN}
+    networks: *service-networks
+    depends_on: *orders-deps
+
+  consultation:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: consultation, SERVICE_HTTP_PORT: '28494'}
+    environment:
+      <<: *orders-env
+      DATABASE_URL: postgres://consultation:${CONSULTATION_DB_PASSWORD}@postgres:5432/consultation?sslmode=disable
+      PAYMENT_CONSULTATION_TOKEN: ${PAYMENT_CONSULTATION_TOKEN}
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-}
+      TURN_TTL_SECONDS: ${TURN_TTL_SECONDS:-3600}
+    networks: *service-networks
+    depends_on: *orders-deps
+
+  ambulance:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: ambulance, SERVICE_HTTP_PORT: '28493'}
+    environment:
+      <<: *orders-env
+      DATABASE_URL: postgres://ambulance:${AMBULANCE_DB_PASSWORD}@postgres:5432/ambulance?sslmode=disable
+      PAYMENT_AMBULANCE_TOKEN: ${PAYMENT_AMBULANCE_TOKEN}
+    networks: *service-networks
+    depends_on: *orders-deps
+
+  notification:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: notification, SERVICE_HTTP_PORT: '28489'}
+    environment:
+      <<: *core-env
+      DATABASE_URL: postgres://notification:${NOTIFICATION_DB_PASSWORD}@postgres:5432/notification?sslmode=disable
+      SMTP_HOST: ${SMTP_HOST-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@bridgecare.local}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Bridge Care}
+      FIREBASE_CREDENTIALS_FILE: ${FIREBASE_CREDENTIALS_FILE:-}
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      mailpit:
-        condition: service_healthy
+      <<: *core-deps
+      mailpit: {condition: service_healthy}
+
+  reporting:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: reporting, SERVICE_HTTP_PORT: '28490'}
+    environment:
+      <<: *auth-env
+      DATABASE_URL: postgres://reporting:${REPORTING_DB_PASSWORD}@postgres:5432/reporting?sslmode=disable
+    networks: *service-networks
+    depends_on: *auth-deps
 
   frontend:
+    <<: *runtime
+    mem_limit: 512m
     build:
       context: ./frontend
-      dockerfile: Dockerfile
       target: dev
-    container_name: bridgecare_frontend
-    restart: unless-stopped
-    env_file:
-      - ./frontend/.env
     environment:
       VITE_API_URL: /api
       VITE_WS_URL: /ws
       VITE_DEV_HOST: 0.0.0.0
       VITE_DEV_PORT: 5173
       VITE_HMR_CLIENT_PORT: ${CADDY_HTTP_PORT:-28488}
-      VITE_PROXY_TARGET: http://backend:8080
+      VITE_PROXY_TARGET: http://caddy:80
+      VITE_MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
+      VITE_MIDTRANS_SNAP_URL: ${MIDTRANS_SNAP_URL:-}
       ENABLE_DEV_WEBHOOK_SIMULATOR: ${ENABLE_DEV_WEBHOOK_SIMULATOR:-false}
+    networks: [proxy]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:5173/']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    <<: *runtime
+    image: caddy:2.8-alpine
+    ports:
+      - '127.0.0.1:${CADDY_HTTP_PORT:-28488}:80'
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1/api/v1/health']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      proxy:
+        ipv4_address: ${CADDY_PROXY_IP:-172.29.28.2}
     depends_on:
-      - backend
+      identity: {condition: service_healthy}
+      booking: {condition: service_healthy}
+      consultation: {condition: service_healthy}
+      ambulance: {condition: service_healthy}
+      payment: {condition: service_healthy}
+      reporting: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: ${PROXY_SUBNET:-172.29.28.0/24}
+          ip_range: ${PROXY_DYNAMIC_IP_RANGE:-172.29.28.128/25}
 
 volumes:
-  postgres_data:
+  postgres_services_data:
   redis_data:
+  nats_data:
   caddy_data:
   caddy_config:
   uploads_data:
-

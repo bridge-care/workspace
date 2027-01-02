@@ -19,12 +19,13 @@ Menerapkan mekanisme aktivasi kehadiran ganda dan batas waktu ruang tunggu sebag
 
 1. Pasien yang masuk terlebih dahulu masuk ke status antrean ruang tunggu `PAID_WAITING_DOCTOR`.
 2. Waktu mulai aktual `actual_started_at = NOW()` dan perubahan ke status `ACTIVE` baru dicatat ketika dokter dan pasien sama-sama terhubung di ruangan WebSocket, menandai mulainya durasi 1.800 detik (30 menit).
-3. Background worker memberlakukan batas toleransi tunggu dokter selama 10 menit. Bila dokter tidak hadir melewati batas tersebut, sesi diubah ke status `EXPIRED` dan diarahkan ke alur kompensasi pengembalian dana `REQUIRES_REFUND`.
+3. Pekerjaan berkala consultation menegakkan batas tunggu dokter 10 menit. Bila dokter belum hadir, sesi beralih ke `REQUIRES_REFUND` dan perubahan status diterbitkan melalui outbox. Refund tetap dicatat oleh admin setelah dana dikembalikan.
+4. Kehadiran pasien dan dokter dicatat di Redis dengan masa berlaku singkat. Kedua pihak dapat terhubung ke proses WebSocket yang berbeda. Consultation memakai PostgreSQL untuk mencatat waktu mulai dan status sesi.
 
 ## Konsekuensi
 
-Pasien memperoleh hak durasi interaksi penuh selama 30 menit dan layanan memiliki SLA penutupan sesi yang terukur ketika tenaga kesehatan berhalangan hadir. Penerapan aturan ini menuntut sinkronisasi status WebSocket kedua pihak dan eksekusi berkala pada background worker.
+Pasien tetap mendapat hingga 30 menit setelah kedua pihak hadir. Consultation memerlukan Redis yang dapat dijangkau semua replika untuk memeriksa kehadiran. Perubahan status yang belum diterapkan pada proyeksi payment dapat menunda akses admin ke alur refund.
 
 ## Status Implementasi
 
-Status `PAID_WAITING_DOCTOR`, kolom `actual_started_at`, sinyal `SESSION_WARNING` pada menit ke-29, penutupan sesi menit ke-30, serta pemutusan status `EXPIRED` setelah 10 menit sudah tersedia di `backend/migrations/000001_init_extensions_and_types.up.sql`, `backend/migrations/000003_create_bookings_and_consultations.up.sql`, `backend/internal/domain/consultation/`, `backend/cmd/worker/main.go`, dan `frontend/src/features/consultation/`. Kesenjangan teridentifikasi: fungsi `reconcileWaitingRoomSLA` pada `backend/cmd/worker/main.go` baru memutasi status `consultations` ke `EXPIRED`, belum otomatis menandai pembayaran terkait menjadi `REQUIRES_REFUND`.
+Layanan consultation mencatat kehadiran di `backend/services/consultation/presence.go`. Layanan memberi sinyal `SESSION_WARNING` pada menit ke-29, menutup sesi pada menit ke-30, dan menerapkan `REQUIRES_REFUND` untuk sesi yang melewati batas ruang tunggu.
