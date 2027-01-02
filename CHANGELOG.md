@@ -4,7 +4,16 @@ Seluruh perubahan relevan pada proyek Bridge Care didokumentasikan di berkas ini
 
 ## [Unreleased]
 
-### Ditambahkan
+## [0.2.0] - 2027-01-02
+
+Rilis pertama workspace Bridge Care, dipakai bersama backend dan frontend v0.2.0.
+
+- Docker Compose untuk tujuh layanan, lengkap dengan Jaeger dan Mailpit.
+- Kubernetes lokal dengan satu perintah. Pada uji penghentian proses pembayaran, 120 booking terkonfirmasi dan tiap pembayaran tercatat tepat satu kali.
+- Panduan pemindahan data v0.1.0 serta pembuatan akun admin dan data contoh.
+- Skrip PowerShell belum diuji.
+
+### Riwayat sebelum rilis pertama
 - Inisialisasi struktur berkas orkestrasi workspace (`docker-compose.yml`, `caddy/Caddyfile`, `.env.example`, `.gitignore`).
 - Konfigurasi multi-root workspace Visual Studio Code (`bridge-care.code-workspace`).
 - Inisialisasi dokumen arsitektur dan spesifikasi fondasi (`PRD.md`, `docs/GLOSSARY.md`, `docs/DECISION_LOG.md`, `docs/KNOWN_ISSUES.md`, `docs/SYSTEM_FLOWS.md`).
