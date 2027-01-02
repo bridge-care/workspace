@@ -1,6 +1,6 @@
 # Perintah pengembangan Bridge Care
 
-Jalankan perintah dari root workspace kecuali disebut lain. `backend/` dan `frontend/` adalah repositori terpisah.
+Jalankan perintah dari root workspace kecuali disebut lain. `backend/` dan `frontend/` adalah repositori terpisah. Gunakan backend minimal commit `2af30b3`.
 
 ## Persiapan lokal
 
@@ -29,7 +29,7 @@ docker compose logs -f identity payment caddy
 docker compose down
 ```
 
-`down` tanpa `-v` mempertahankan data. Compose memakai `postgres_services_data`; jangan menghapus volume `postgres_data` lama. Jangan menjalankan susunan ini dan monolith pada broker yang sama.
+`down` tanpa `-v` mempertahankan data. Compose memakai `postgres_services_data`; jangan menghapus volume `postgres_data` lama jika datanya masih diperlukan.
 
 Jika subnet proxy bentrok dengan jaringan Docker lain, LAN, atau VPN, ganti `PROXY_SUBNET` di `.env`. Pilih `PROXY_DYNAMIC_IP_RANGE` di dalam subnet baru dan setel `CADDY_PROXY_IP` ke alamat dalam subnet yang berada di luar rentang dinamis. Layanan mempercayai header IP klien hanya dari alamat Caddy itu.
 
@@ -52,6 +52,25 @@ bun run dev
 
 NATS mendengarkan pada `nats:4222` di Compose. Port host `28484` hanya dicadangkan untuk konfigurasi lokal yang memang memerlukan relay dari host. `split-db` tidak memerlukan port tersebut karena snapshot masuk ke outbox, lalu relay dalam Compose mengirimkannya.
 
+### Data awal di Docker Compose
+
+Setelah layanan siap, jalankan perintah berikut dari Bash. Seed hanya tersedia pada `APP_ENV=development` atau `test`. Identity membuat akun `admin@bridgecare.id` dan akun contoh lain dengan `USER_DEFAULT_PASSWORD` (8-72 byte). Masukkan kata sandi saat diminta agar tidak tercatat di riwayat shell. Menjalankan seed ulang tidak mengganti kata sandi akun yang sudah ada.
+
+```bash
+(
+  set -e
+  read -r -s -p 'Kata sandi akun seed: ' USER_DEFAULT_PASSWORD
+  printf '\n'
+  export USER_DEFAULT_PASSWORD
+  docker compose exec -T -e USER_DEFAULT_PASSWORD identity /bin/service seed
+  for service in booking consultation ambulance; do
+    docker compose exec -T "$service" /bin/service seed
+  done
+)
+```
+
+Booking mengisi katalog, consultation mengisi jadwal dokter, dan ambulance mengisi area cakupan serta armada. Payment, notification, dan reporting tidak memiliki perintah `seed`.
+
 ## Kubernetes lokal dengan kind
 
 Siapkan Docker dengan kontainer Linux, Go 1.20 atau lebih baru, kubectl, dan [kind v0.33.0](https://kind.sigs.k8s.io/docs/user/quick-start/#installation). Skrip menemukan biner kind di `PATH` atau `$(go env GOPATH)/bin`. Dari root workspace:
@@ -61,7 +80,8 @@ go install sigs.k8s.io/kind@v0.33.0
 bash scripts/kind-up
 kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare get deployments,statefulsets,pods,pvc,networkpolicies
 kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare logs deployment/payment --all-pods=true
-curl http://127.0.0.1:28488/api/v1/health
+read -r -p 'URL Bridge Care yang dicetak kind-up: ' kind_url
+curl "${kind_url%/}/api/v1/health"
 ```
 
 Perintah PowerShell `pwsh -File scripts/kind-up.ps1` belum diuji. Skrip dapat dijalankan ulang untuk membangun image baru tanpa mengubah konteks kubectl aktif. Jangan jalankan Compose dan kind bersamaan jika RAM terbatas. Jika Compose memakai port `28488`, kind memakai port loopback lain. Gunakan alamat yang dicetak skrip untuk `curl` dan browser.
@@ -86,11 +106,32 @@ bash scripts/kind-down
 
 Di PowerShell, jalankan `go run scripts/kind.go down` dari root workspace.
 
+### Data awal di kind
+
+Setelah pod siap, jalankan dari Bash. Sama seperti di Compose, `seed` hanya tersedia pada `APP_ENV=development` atau `test`. Gunakan kata sandi yang dimasukkan saat diminta untuk akun `admin@bridgecare.id`. Perintah mengirim kata sandi lewat stdin ke pod identity.
+
+```bash
+(
+  set -e -o pipefail
+  read -r -s -p 'Kata sandi akun seed: ' USER_DEFAULT_PASSWORD
+  printf '\n'
+  kube=(kubectl --kubeconfig "$HOME/.kube/bridgecare" -n bridgecare)
+  printf '%s\n' "$USER_DEFAULT_PASSWORD" | "${kube[@]}" exec -i deployment/identity -- sh -c '
+    IFS= read -r USER_DEFAULT_PASSWORD || exit 1
+    export USER_DEFAULT_PASSWORD
+    exec /bin/service seed
+  '
+  for service in booking consultation ambulance; do
+    "${kube[@]}" exec "deployment/$service" -- /bin/service seed
+  done
+)
+```
+
 ## Pemindahan data monolith
 
 ### Menyiapkan salinan sumber dari volume lama
 
-Tutup trafik tulis dan hentikan semua proses yang menulis ke monolith, termasuk API, worker, dan pekerjaan berkala dari luar Compose. Biarkan relay lama mengirim sisa outbox, lalu hentikan relay dan PostgreSQL lama sebelum menyalin volume. Jangan nyalakan kembali penulis selama pemindahan. Tinjau `dead_events` karena isinya tidak disalin.
+Prosedur ini untuk volume dari pemasangan lama. Jika pemasangan tersebut masih menyala, tutup trafik tulis dan hentikan semua penulis, termasuk API, worker, dan pekerjaan berkala dari luar Compose. Biarkan relay lama mengirim sisa outbox, lalu hentikan relay dan PostgreSQL lama sebelum menyalin volume. Jangan nyalakan kembali penulis selama pemindahan. Tinjau `dead_events` karena isinya tidak disalin.
 
 Compose lama memakai volume `postgres_data` dan image `postgis/postgis:16-3.5-alpine`. Isi `LEGACY_VOLUME` dengan nama volume sebenarnya, misalnya `bridge-care_postgres_data` jika nama proyek Compose lama `bridge-care`. Isi `LEGACY_POSTGRES_USER` dan `LEGACY_POSTGRES_DB` sesuai klaster lama, serta `BACKUP_DIR` dengan path absolut direktori cadangan di luar Git yang hanya dapat diakses pengguna yang berwenang. Gunakan nama kontainer dan volume salinan yang belum dipakai. Hentikan prosedur jika ada perintah yang gagal.
 
@@ -127,14 +168,17 @@ docker exec -i bridgecare_monolith_copy pg_restore --exit-on-error --no-owner \
   --no-privileges -U postgres -d bridgecare_db < "$BACKUP_DIR/monolith.dump"
 ```
 
-Setel `MONOLITH_COPY_ADMIN_URL` untuk database `bridgecare_db` pada klaster pemulihan. Terapkan berkas `backend/migrations/*.up.sql` yang belum tercatat di `schema_migrations`, termasuk migrasi yang mengisi `identity_attachment_grants`. Jalankan dari root workspace. Periksa URL sebelum menjalankan perintah ini; jangan arahkan ke klaster lama atau tujuan.
+Setel `MONOLITH_COPY_ADMIN_URL` untuk database `bridgecare_db` pada klaster pemulihan. Dari root workspace, ambil SQL migrasi lama dari commit backend `69e7ff5` tanpa mengganti checkout. Perintah menerapkan migrasi yang belum tercatat di `schema_migrations`, termasuk migrasi yang mengisi `identity_attachment_grants`. Siapkan klien `psql` dan `tar`. Periksa URL sebelum menjalankan perintah ini; jangan arahkan ke klaster lama atau tujuan.
 
 ```bash
 (
-  set -eu
+  set -eu -o pipefail
   export LC_ALL=C
   : "${MONOLITH_COPY_ADMIN_URL:?isi URL admin salinan monolith}"
-  for migration in backend/migrations/*.up.sql; do
+  migration_dir=$(mktemp -d "${TMPDIR:-/tmp}/bridgecare-migrations.XXXXXX")
+  trap 'rm -f -- "$migration_dir"/migrations/*.sql; rmdir "$migration_dir"/migrations "$migration_dir"' EXIT
+  (cd backend && git archive --format=tar 69e7ff5 migrations) | tar -xf - -C "$migration_dir"
+  for migration in "$migration_dir"/migrations/*.up.sql; do
     version=${migration##*/}
     version=${version%.up.sql}
     applied=$(psql -XAt "$MONOLITH_COPY_ADMIN_URL" -c \
@@ -191,15 +235,14 @@ Gunakan versi `payment` yang menandai settlement yang diumumkan ulang dengan `re
 
 ## Perintah repositori aplikasi
 
-Backend dari `backend/`:
+Backend dari `backend/`. Siapkan Docker untuk tes integrasi yang memakai Testcontainers.
 
 ```bash
 go vet ./...
-go test ./...
-go run ./cmd/seed
+GOMAXPROCS=4 go test -p 2 -parallel 2 -race ./...
 ```
 
-`cmd/seed` hanya untuk database pengembangan monolith. Jangan mengarahkannya ke salah satu database layanan.
+Untuk seed dan republish dari host, lihat [perintah per layanan di backend](https://github.com/bridge-care/backend#mengisi-data-awal-dan-menerbitkan-ulang-snapshot).
 
 Frontend dari `frontend/`:
 

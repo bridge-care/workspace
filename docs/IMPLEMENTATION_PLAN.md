@@ -2,19 +2,19 @@
 
 ## Repositori: bridge-care/workspace
 
-Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas layanan, serta status pelaksanaan menyeluruh dari lapisan basis data, backend Go Modular Monolith, hingga frontend React 19 SPA.
+Dokumen ini memetakan komponen frontend React, layanan backend Go, dan skema database tiap layanan.
 
 ---
 
 ### 1. Matriks Dekomposisi Modul & Fitur (End-to-End)
 
 #### 1.1 Modul Autentikasi & Kontrol Akses (Identity & Access Management)
-- **Komponen Backend (`backend/internal/domain/auth/`):**
+- **Komponen Backend (`backend/services/identity/auth/`):**
   - `handler.go`: Endpoint registrasi pasien, registrasi nakes, login multi-peran, dan profil pengguna.
   - `service.go`: Hashing kata sandi (bcrypt) dan penerbitan token. Handler mengirim access token lewat JSON untuk header `Authorization: Bearer` dan menyimpan hanya refresh token dalam cookie `HttpOnly`. Otorisasi memakai RBAC dan ABAC.
   - `repository.go`: Kueri tabel pengguna dan profil dengan driver `pgx/v5`.
   - `models.go`: DTO validasi request (`RegisterPatientRequest`, `RegisterProviderRequest`, `LoginRequest`).
-- **Skema Basis Data (`backend/migrations/`):**
+- **Skema Basis Data (`backend/services/identity/migrations/`):**
   - Tabel `users`, `user_profiles`, dan `healthcare_providers`.
 - **Komponen Frontend (`frontend/src/features/auth/`):**
   - Halaman login multi-peran (`LoginPage.tsx`).
@@ -23,12 +23,12 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
   - Pengelolaan state otentikasi global via Zustand (`authStore.ts`).
 
 #### 1.2 Modul Reservasi Paramedis (Home Care: Nurse & Physiotherapy)
-- **Komponen Backend (`backend/internal/domain/booking/`):**
+- **Komponen Backend (`backend/services/booking/`):**
   - `handler.go`: Endpoint katalog tindakan, pengecekan slot nakes, inisiasi reservasi, dan mutasi status kunjungan.
   - `service.go`: Akuisisi soft-lock Redis (TTL 900 detik), validasi durasi diskret (60/120 menit), dan transisi status order.
   - `repository.go`: Kueri reservasi dengan proteksi PostgreSQL GiST exclusion constraint (`exclude_provider_overlapping_confirmed_bookings`).
   - `models.go`: DTO reservasi, kalkulasi total tarif tindakan, dan payload resume medis.
-- **Skema Basis Data (`backend/migrations/`):**
+- **Skema Basis Data (`backend/services/booking/migrations/`):**
   - Tabel `service_catalogs`, tabel pivoting `provider_services`, dan tabel `home_care_bookings`.
 - **Komponen Frontend (`frontend/src/features/booking/`):**
   - Katalog tindakan medis dan pencarian nakes (`ServiceCatalogPage.tsx`, `ProviderDirectory.tsx`).
@@ -37,14 +37,14 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
   - Formulir input resume tindakan medis dan vital signs (`MedicalActionSummaryForm.tsx`).
 
 #### 1.3 Modul Telekonsultasi Medis Real-Time (Doctor Video & Chat)
-- **Komponen Backend (`backend/internal/domain/consultation/`):**
+- **Komponen Backend (`backend/services/consultation/`):**
   - `handler.go`: Endpoint reservasi konsultasi, resume medis, dan tiket sekali pakai (`POST /api/v1/consultations/{id}/ws-ticket`) untuk `/ws/consultations?ticket={ticket}`.
   - `service.go`: Simpan tiket 30 detik pada `ticket:ws:consultation:{ticket}`; skrip Lua Redis membaca dan menghapus tiket dalam satu operasi.
   - `websocket.go`: Hub memulai aktivasi setelah dokter dan pasien hadir di ruang yang sama, serta meneruskan chat dan sinyal WebRTC lewat Pub/Sub Redis.
   - `repository.go`: Penyimpanan riwayat percakapan (`consultation_messages`) dan pembaruan status sesi.
   - `models.go`: Struktur frame WebSocket (`chat_message`, `webrtc_signal`, `session_timeout`).
-  - `schedules.go` dan `backend/internal/worker/scheduler.go`: Jadwalkan batas 1.800 detik (30 menit) dari `actual_started_at`; worker mengakhiri sesi saat jadwal jatuh tempo.
-- **Skema Basis Data (`backend/migrations/`):**
+  - `schedules.go` dan `scheduler.go`: Jadwalkan batas 1.800 detik (30 menit) dari `actual_started_at`; penjadwal layanan mengakhiri sesi saat waktunya habis.
+- **Skema Basis Data (`backend/services/consultation/migrations/`):**
   - Tabel `consultations` dan `consultation_messages`.
 - **Komponen Frontend (`frontend/src/features/consultation/`):**
   - Jadwal antrean dan reservasi dokter (`DoctorConsultationSchedule.tsx`).
@@ -54,12 +54,12 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
   - Formulir resume medis dan resep obat elektronik (`MedicalPrescriptionForm.tsx`).
 
 #### 1.4 Modul Logistik Ambulans Tanggap Darurat (Emergency Dispatch)
-- **Komponen Backend (`backend/internal/domain/ambulance/`):**
+- **Komponen Backend (`backend/services/ambulance/`):**
   - `handler.go`: Endpoint pemanggilan darurat, status perjalanan, telemetri GPS, dan tiket sekali pakai (`POST /api/v1/ambulance/ws-ticket`) untuk `/ws/ambulance?ticket={ticket}`.
   - `service.go`: Validasi geospasial poligon batas area terlayani, perhitungan armada terdekat via fungsi PostGIS `ST_Distance`, dan tiket 30 detik pada `ticket:ws:ambulance:{ticket}` yang dibaca dan dihapus melalui Lua Redis.
   - `repository.go`: Alokasi baris armada via kueri atomik `SELECT ... FOR UPDATE SKIP LOCKED`.
   - `models.go`: DTO pemanggilan darurat dan payload koordinat telemetri.
-- **Skema Basis Data (`backend/migrations/`):**
+- **Skema Basis Data (`backend/services/ambulance/migrations/`):**
   - Tabel `ambulance_fleets`, `ambulance_requests`, dan `ambulance_telemetry_locations`.
 - **Komponen Frontend (`frontend/src/features/ambulance/`):**
   - Tombol darurat pemanggil ambulans dengan deteksi posisi perangkat (`EmergencyRequestButton.tsx`).
@@ -68,13 +68,13 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
   - Antarmuka pengemudi untuk transisi alur status perjalanan (`DriverCompanionConsole.tsx`).
 
 #### 1.5 Modul Transaksi, Payment Gateway & Rekonsiliasi Finansial
-- **Komponen Backend (`backend/internal/domain/payment/`):**
+- **Komponen Backend (`backend/services/payment/`):**
   - `handler.go`: Penerimaan webhook Midtrans dan API baca pembayaran. Checkout domain pesanan memanggil `CreateSnapTransaction` di `snap.go`.
   - `service.go`: Redis mutex, verifikasi tanda tangan dan nominal, pencatatan pelunasan serta event `payment.settled`.
   - `repository.go`: Akses `payment_webhook_events`, `payments`, dan `financial_ledger_entries`.
   - `saga.go`: Proyeksi `payment_orders` dan pencatatan refund manual.
   - `models.go`: Payload Midtrans Snap dan webhook callback envelope.
-- **Skema Basis Data (`backend/migrations/`):**
+- **Skema Basis Data (`backend/services/payment/migrations/`):**
   - Tabel `payments` dengan constraint polimorfik `chk_payments_single_target`, tabel `payment_webhook_events`, dan `financial_ledger_entries`.
 - **Komponen Frontend (`frontend/src/features/payment/`):**
   - Dialog modal checkout Midtrans Snap terintegrasi (`PaymentModal.tsx`).
@@ -82,12 +82,12 @@ Dokumen ini mendefinisikan arsitektur implementasi, pemetaan komponen lintas lay
   - Riwayat tagihan dan transparansi mutasi kompensasi refund (`BillingHistoryPage.tsx`).
 
 #### 1.6 Modul Administrasi Platform & Audit Operasional (Admin Console)
-- **Komponen Backend (`backend/internal/domain/auth/` & domain terkait):**
+- **Komponen Backend (`backend/services/identity/auth/` & domain terkait):**
   - Endpoint validasi dokumen STR/SIP tenaga kesehatan.
   - Endpoint CRUD katalog tindakan dan tarif layanan.
   - Endpoint registrasi armada ambulans dan inspeksi ledger audit finansial.
-- **Skema Basis Data (`backend/migrations/`):**
-  - Domain pemilik data menangani mutasi admin. Reporting membaca proyeksi `reporting_orders`, `reporting_providers`, `reporting_fleets`, dan `reporting_ledger` untuk dasbor serta `audit_logs` untuk riwayat audit.
+- **Skema Basis Data:**
+  - Layanan pemilik data menangani mutasi admin. Reporting memakai skema di `backend/services/reporting/migrations/` dan membaca proyeksi `reporting_orders`, `reporting_providers`, `reporting_fleets`, dan `reporting_ledger` untuk dasbor serta `audit_logs` untuk riwayat audit.
 - **Komponen Frontend (`frontend/src/features/admin/`):**
   - Antarmuka verifikasi nakes dan peninjauan dokumen STR/SIP (`ProviderApprovalTable.tsx`).
   - Antarmuka pengelolaan master katalog tindakan (`CatalogManagementView.tsx`).
@@ -114,14 +114,14 @@ Status pengerjaan setiap blok kerja:
 | Blok | Deskripsi Blok Kerja | Status Eksekusi | Keterangan Verifikasi |
 | :--- | :--- | :--- | :--- |
 | **Blok 1** | Fondasi Workspace Orchestrator | **SELESAI** | Docker Compose, Caddyfile, `.env`, aturan trunk-based aktif pada branch `main`. |
-| **Blok 2** | Scaffold Backend Go Modular Monolith | **SELESAI** | 5 migrasi DDL SQL, 5 modul domain, seeder, live reload Air, 22 unit test (100% lulus), merged ke `main`. |
+| **Blok 2** | Fondasi monolith (riwayat) | **DIGANTIKAN** | Fondasi ini menjadi dasar layanan terpisah. |
 | **Blok 3** | Inisialisasi Repositori Frontend React 19 SPA | **SELESAI** | Vite React 19, Tailwind CSS, 8 komponen UI dasar, Zustand stores, 14 unit test Vitest, Dockerfile dev siap. |
 | **Blok 4** | Integrasi Konkurensi Home Care & Payment | **SELESAI** | Redis soft-lock slot epoch, webhook mutex 30s, verifikasi nominal tagihan, Snap token riil, 100 concurrent test (1 sukses 99 konflik), serta UI booking, auth, dan payment modal. |
-| **Fondasi** | Setup Fondasi Rekayasa Perangkat Lunak Senior | **SELESAI** | IDE multi-root, `log/slog` JSON + `X-Request-ID`, narasi audit trail, RBAC/ABAC granular, FCM & Gmail SMTP, multipart storage volume, Swagger UI, serta batas presisi DB (migrasi 000008). |
+| **Fondasi** | Setup Fondasi Rekayasa Perangkat Lunak Senior | **SELESAI** | IDE multi-root, `log/slog` JSON + `X-Request-ID`, narasi audit trail, RBAC/ABAC granular, FCM & Gmail SMTP, multipart storage volume, Swagger UI, serta batas presisi database. |
 | **Blok 5** | Mesin Telekonsultasi & Real-Time Gateway | **SELESAI** | Broker real-time Redis Pub/Sub, tiket single-use Lua, aktivasi kehadiran ganda, SLA ruang tunggu 10m, batas 30m, WebRTC React 19 UI, dan e-prescription. |
 | **Blok 6** | Logistik Ambulans & Geospasial | **SELESAI** | Backend `main` menangani area layanan, alokasi atomik armada, telemetri, WebSocket, dan penagihan setelah tiba di rumah sakit. |
 | **Blok 7** | Infrastruktur Cloud, CI/CD & Kesiapan Produksi | **DI LUAR CAKUPAN** | Jadwal awal dipertahankan sebagai riwayat di ADR-007. [ADR-011](adr/adr-011-evolusi-ke-microservices.md) menetapkan pemasangan lokal di workspace. |
-| **Microservices** | Pemisahan proses backend dan pemasangan lokal | **DALAM PENGERJAAN** | Tujuh layanan sudah diuji di Docker Compose dan kind. Monolith belum dihapus. |
+| **Microservices** | Pemisahan proses backend dan pemasangan lokal | **SELESAI** | Tujuh layanan sudah diuji di Docker Compose dan kind. Backend `main` menghapus monolith pada commit `2af30b3`. |
 
 ---
 
@@ -129,6 +129,6 @@ Status pengerjaan setiap blok kerja:
 
 1. Docker Compose dan kind menjalankan tujuh layanan terpisah. Caddy membagi rute publik, setiap layanan memiliki database dan peran sendiri, dan domain pesanan memakai gRPC internal untuk menghubungi payment.
 2. Uji kind lulus untuk pembayaran booking, konsultasi, dan ambulans dengan simulasi Midtrans, chat WebSocket, isolasi database, serta NetworkPolicy. Uji penghapusan pod payment dan pemulihan layanan dicatat di [ADR-011](adr/adr-011-evolusi-ke-microservices.md#status-implementasi).
-3. Skrip PowerShell, Midtrans sandbox, FCM, SMTP asli, dan TURN belum diuji. Monolith masih dipertahankan selama peralihan.
+3. Skrip PowerShell, Midtrans sandbox, FCM, SMTP asli, dan TURN belum diuji. Skema gabungan lama hanya dipakai untuk pengujian. Jika perlu memindahkan data lama, ikuti [panduan pemindahan data](CLI_CHEATSHEET.md#pemindahan-data-monolith).
 
 

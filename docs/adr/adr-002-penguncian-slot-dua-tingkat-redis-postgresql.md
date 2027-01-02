@@ -23,4 +23,4 @@ Permintaan checkout ganda pada slot waktu yang sama langsung ditolak pada lapisa
 
 ## Status Implementasi
 
-Ekstensi `btree_gist` dan batasan `exclude_provider_overlapping_confirmed_bookings` aktif pada `backend/migrations/000001_init_extensions_and_types.up.sql` serta `backend/migrations/000003_create_bookings_and_consultations.up.sql`. Skrip Lua Redis dengan `slotLockTTLSeconds = 900` dan `pg_advisory_xact_lock` aktif di `backend/internal/domain/booking/slots.go`, `backend/internal/domain/booking/service.go`, dan `backend/internal/domain/booking/repository.go`.
+Layanan booking menerapkan `btree_gist` dan batasan `exclude_provider_overlapping_confirmed_bookings` lewat `backend/services/booking/migrations/000001_booking.up.sql`. Skrip Lua Redis dengan `slotLockTTLSeconds = 900` ada di `backend/services/booking/slots.go`, dan `pg_advisory_xact_lock` ada di `backend/services/booking/repository.go`.

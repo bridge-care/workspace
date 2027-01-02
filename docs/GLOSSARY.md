@@ -17,5 +17,5 @@ Dokumen ini mendefinisikan istilah teknis dan domain bisnis yang digunakan pada 
 | **Inbox** | Tabel `inbox` yang menyimpan ID event per konsumen dalam transaksi pemrosesan untuk mencegah mutasi ganda. |
 | **Proyeksi** | Salinan data milik layanan lain untuk kebutuhan lokal. Versi event mencegah snapshot lama menimpa data yang lebih baru. |
 | **Saga** | Rangkaian transaksi lintas domain yang terhubung melalui event. Jika pesanan tidak dapat dikonfirmasi setelah pelunasan, refund ditangani lewat transaksi berikutnya. |
-| **Republish** | Penerbitan event dari keadaan sumber terkini lewat `cmd/republish` untuk membangun kembali proyeksi. Tidak bergantung pada riwayat broker. |
+| **Republish** | Subperintah `republish` pada biner layanan pemilik data untuk menerbitkan snapshot terkini dan membangun kembali proyeksi tanpa memutar ulang riwayat broker. |
 | **Dead Event** | Event yang gagal diproses 10 kali dan dicatat di `dead_events` bersama penanda deduplikasi di `inbox`. |

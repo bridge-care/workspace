@@ -6,7 +6,7 @@ Dokumen ini memodelkan interaksi end-to-end sistem Bridge Care, mencakup mitigas
 
 ### 1. Saga Pembayaran dan Refund
 
-Diagram menunjukkan batas domain di backend `main`, yang masih berjalan sebagai monolith. Relay membaca `outbox` dan mengirim langsung dalam proses jika `NATS_URL` kosong. Pemasangan proses terpisah mengikuti [ADR-011](adr/adr-011-evolusi-ke-microservices.md).
+Diagram menunjukkan alur antarlayanan sesuai [ADR-011](adr/adr-011-evolusi-ke-microservices.md). Relay tiap layanan membaca `outbox` dari databasenya dan menerbitkan event ke NATS JetStream.
 
 ```mermaid
 sequenceDiagram
@@ -126,7 +126,7 @@ flowchart LR
     F --> CF[consultation_files]
 ```
 
-Konsumen memperbarui proyeksi hanya jika versi event lebih baru. Data medis tidak dikirim lewat event. Jika proyeksi identity perlu dipulihkan, `cmd/republish` menerbitkan event baru dari keadaan sumber terkini, bukan memutar ulang event lama yang telah kedaluwarsa.
+Konsumen memperbarui proyeksi hanya jika versi event lebih baru. Data medis tidak dikirim lewat event. Untuk memulihkan proyeksi identity, jalankan `go run ./services/identity/cmd republish users,providers,files` dari `backend/` dengan `DATABASE_URL` milik identity. Perintah menerbitkan snapshot terkini lewat outbox identity.
 
 ### 6. Pengiriman Notifikasi
 
