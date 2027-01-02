@@ -2,7 +2,7 @@
 
 **Tanggal:** 2027-01-01
 
-**Status:** Diterima. Susunan layanan sudah diuji di Docker Compose dan Kubernetes lokal dengan kind. Monolith belum dihapus.
+**Status:** Diterima. Susunan layanan sudah diuji di Docker Compose dan Kubernetes lokal dengan kind. Monolith dihapus dari backend `main` pada commit `2af30b3`.
 
 ## Konteks
 
@@ -37,11 +37,11 @@ Workspace sebelumnya menjalankan satu API backend dan satu worker. Modular monol
 
 - Satu server PostgreSQL, Redis, dan NATS masing-masing menjadi titik gagal bersama untuk instalasi lokal.
 - Salinan data bisa tertinggal dan status pembayaran dapat berubah lebih dulu daripada status pesanan. Lihat [alur pembayaran](../SYSTEM_FLOWS.md#1-saga-pembayaran-dan-refund).
-- Selama monolith masih tersedia, Compose dan Caddy dapat dikembalikan ke susunan lama. Data yang ditulis setelah peralihan perlu diselaraskan sebelum kembali agar tidak hilang.
+- Selama peralihan, Compose dan Caddy dapat dikembalikan ke susunan lama jika data yang ditulis setelah peralihan diselaraskan. Susunan monolith tidak lagi tersedia di `main`.
 
 ## Status Implementasi
 
-Compose menjalankan tujuh layanan Go, PostgreSQL dengan database dan peran terpisah per layanan, NATS JetStream, serta Jaeger. `postgres_services_data` terpisah dari volume monolith `postgres_data`. Caddy meneruskan rute HTTP dan WebSocket menurut pemiliknya; JWKS dan gRPC tetap di jaringan internal. Identity menyajikan Swagger jika diaktifkan.
+Compose menjalankan tujuh layanan Go, PostgreSQL dengan database dan peran terpisah per layanan, NATS JetStream, serta Jaeger. Compose memakai `postgres_services_data` dan tidak memasang volume lama `postgres_data`. Caddy meneruskan rute HTTP dan WebSocket menurut pemiliknya; JWKS dan gRPC tetap di jaringan internal. Identity menyajikan Swagger jika diaktifkan.
 
 Manifes Kustomize untuk kind menjalankan tujuh layanan yang sama, Caddy, frontend produksi, PostgreSQL, Redis, NATS, Jaeger, dan Mailpit. Payment memiliki dua replika. Identity memiliki satu replika dengan PVC lampiran. Lihat [panduan kind](../CLI_CHEATSHEET.md#kubernetes-lokal-dengan-kind).
 

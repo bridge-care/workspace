@@ -5,7 +5,7 @@
 ### 1. Eksekutif Ringkasan & Definisi Sistem
 Bridge Care adalah platform layanan kesehatan terpadu yang memfasilitasi telekonsultasi dokter umum/spesialis real-time, reservasi perawat dan fisioterapis ke rumah (home care), serta dispatch logistik ambulans tanggap darurat secara on-demand. Sistem beroperasi di bawah beban konkurensi tinggi dengan jaminan zero double-booking, verifikasi pembayaran deterministik, kepatuhan batas sesi konsultasi strictly enforced, serta auditability pada setiap mutasi finansial dan status operasional armada.
 
-Backend `main` masih berjalan sebagai modular monolith dengan relay event, saga pembayaran, dan salinan data lokal. Target [ADR-011](docs/adr/adr-011-evolusi-ke-microservices.md) adalah tujuh proses (identity, booking, consultation, ambulance, payment, notification, reporting) dengan database masing-masing pada satu server PostgreSQL. NATS JetStream membawa event; gRPC internal hanya untuk permintaan transaksi ke payment. Caddy mempertahankan URL API publik. Pemasangan dimulai di Docker Compose, lalu Kubernetes lokal.
+Backend berjalan sebagai tujuh layanan (identity, booking, consultation, ambulance, payment, notification, reporting) sesuai [ADR-011](docs/adr/adr-011-evolusi-ke-microservices.md). Setiap layanan memiliki database sendiri pada satu server PostgreSQL. NATS JetStream membawa event; gRPC internal hanya untuk permintaan transaksi ke payment. Caddy mempertahankan URL API publik. Pemasangan lokal tersedia di Docker Compose dan Kubernetes dengan kind.
 
 ### 2. Aktor Sistem & Batasan Akses (Role-Based Access Control)
 Sistem mengenali lima aktor utama:

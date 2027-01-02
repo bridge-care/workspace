@@ -18,7 +18,7 @@ Blok `28480-28499` dicadangkan untuk Bridge Care. Port yang dipublikasikan ke ho
 
 | Port | Lingkup | Pemakaian |
 | :--- | :--- | :--- |
-| `28480` | Host, di luar Compose | API monolith untuk pengembangan lama; tidak dipublikasikan Compose |
+| `28480` | Host, dicadangkan | Bekas port API monolith; tidak dipakai susunan saat ini |
 | `28481` | Host, di luar Compose | Vite mode host (`VITE_DEV_PORT`) |
 | `28482` | Host | PostgreSQL (`POSTGRES_HOST_PORT`) |
 | `28483` | Host | Redis (`REDIS_HOST_PORT`) |

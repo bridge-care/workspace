@@ -23,4 +23,4 @@ Transaksi pengiriman ambulans yang berlangsung bersamaan tidak saling memblokir 
 
 ## Status Implementasi
 
-Kueri `FOR UPDATE SKIP LOCKED` beserta penanganan status `NO_FLEET_AVAILABLE` aktif pada `backend/internal/domain/ambulance/repository.go` dan `backend/internal/domain/ambulance/service.go`, didukung indeks parsial `idx_ambulance_fleets_available` pada `backend/migrations/000008_align_database_boundaries.up.sql`.
+Layanan ambulance menjalankan `FOR UPDATE OF f SKIP LOCKED` dan menetapkan `NO_FLEET_AVAILABLE` di `backend/services/ambulance/repository.go`. Indeks parsial `idx_ambulance_fleets_available` dibuat lewat `backend/services/ambulance/migrations/000001_initial_ambulance.up.sql`.
